@@ -1,5 +1,7 @@
 # Signed updates
 
+Step-by-step release instructions are in [RELEASING.md](RELEASING.md).
+
 From the trusted checkout on the server, run `sudo bash installer/enable-updates.sh`
 once. It installs the dashboard controls under **Server information → Software
 updates**. The upgrade keeps the existing database, TLS certificate and customer

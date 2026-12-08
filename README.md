@@ -74,7 +74,7 @@ curl -fsSL https://install.almatechconsults.com/almapanel.sh | sudo bash
 **Not live or claimed functional.** The bootstrap template is `installer/almapanel.sh`; deployment configuration is under `deployments/`. It refuses execution without an independently verified artifact digest. Public endpoint, signing trust, license approval and live acceptance gates must be completed before promotion. See [DEPLOYMENT.md](DEPLOYMENT.md) for explicit version selection and audit-first instructions.
 
 ## Documentation
-[Architecture](ARCHITECTURE.md) · [Deployment & EC2](DEPLOYMENT.md) · [API](API.md) · [Database](DATABASE.md) · [Security](SECURITY.md) · [Tests](TESTING.md) · [User guide](USER_GUIDE.md) · [Admin guide](ADMIN_GUIDE.md) · [Reseller guide](RESELLER_GUIDE.md) · [TODO](TODO.md) · [Progress](PROGRESS.md) · [Release checklist](RELEASE_CHECKLIST.md)
+[Architecture](ARCHITECTURE.md) · [Deployment & EC2](DEPLOYMENT.md) · [API](API.md) · [Database](DATABASE.md) · [Security](SECURITY.md) · [Tests](TESTING.md) · [User guide](USER_GUIDE.md) · [Admin guide](ADMIN_GUIDE.md) · [Reseller guide](RESELLER_GUIDE.md) · [TODO](TODO.md) · [Progress](PROGRESS.md) · [Release checklist](RELEASE_CHECKLIST.md) · [Deploying an update](docs/RELEASING.md)
 
 ## Ownership and support
 Developed and owned by **Alma Tech Labs Inc.**

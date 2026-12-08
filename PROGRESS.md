@@ -412,3 +412,6 @@ added to the static allowlist in `backend/app.py`.
 - Released as 0.1.0-alpha.18, the first GitHub Release for the signed dashboard
   updater. Servers upgrading from alpha.16 should re-run `installer/enable-mail.sh`
   for the alpha.17 mail filters, because releases replace application code only.
+- Published v0.1.0-alpha.18 as the first signed GitHub Release; the EC2 dashboard
+  updater verified it and reports the installed version as current. Release steps are
+  in docs/RELEASING.md, and `installer/enable-dashboard-updates.sh` enrolls the key.
