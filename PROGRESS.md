@@ -391,3 +391,21 @@ profile. Existing servers re-run it.
 - The Chromium suite passed the fold controls and every new email screen.
 - Open: confirm the AL2023 Sieve package on EC2, DKIM signing, spam filtering,
   greylisting, routing and the importer.
+
+## 2026-12-08 · Interface redesign (branch redesign/ui)
+
+The owner asked for a more aesthetic interface. The design was explored on a Doop
+canvas (dashboard, File Manager in dark mode and sign-in), then ported to
+`frontend/style.css` as a theme layer over the existing CSS variables, so markup,
+element IDs and behavior are unchanged. The sign-in brand panel gained new markup
+and the `/contour.svg` artwork. Four self-hosted WOFF2 fonts and the artwork were
+added to the static allowlist in `backend/app.py`.
+
+- `make check` passed 107 tests (8 skipped).
+- The Chromium suite passed. One assertion compared group headings in upper case,
+  which matched the old CSS text-transform; it now compares case-insensitively. The
+  Planned label uses small caps rather than text-transform so its text stays "Planned".
+- Screenshots reviewed: dashboard at 1920 px, collapsed rail, mobile drawer, File
+  Manager selection, editor, and sign-in on desktop and phone.
+- Open: owner review, dark-theme screenshot pass of every tool screen, Firefox and
+  Safari checks, and acceptance on the installed Amazon Linux panel.

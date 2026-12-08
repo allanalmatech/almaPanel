@@ -906,7 +906,8 @@ with tempfile.TemporaryDirectory() as temp:
                 result = layout_ok()
                 assert not result['overflow'] and result['filled'] and result['wideAlone'], (name, result)
                 qa_shot(f'dashboard-{name}')
-                headings = page.locator('.tool-groups .section h2').all_inner_texts()
+                # Group headings are sentence case in the redesign; compare case-insensitively.
+                headings = [h.upper() for h in page.locator('.tool-groups .section h2').all_inner_texts()]
                 assert any(h.startswith('HOSTING MANAGEMENT') for h in headings) == manages, (name, headings)
                 assert not any(h.startswith('SERVER ADMINISTRATION') for h in headings), (name, headings)
                 for admin_only in ('system', 'audit', 'resellers', 'dns', 'offsite-backups'):

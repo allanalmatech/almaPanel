@@ -571,3 +571,13 @@ The full list, phases and requirements are in docs/ROADMAP.md.
 - [ ] Re-run enable-mail.sh on Amazon Linux to confirm the dovecot-pigeonhole
   package, then test an autoreply and a filter end to end.
 - [ ] DKIM signing, spam filtering and greylisting, Email Routing and Address Importer.
+
+## Interface redesign (branch redesign/ui)
+
+- [x] Theme layer: palette, fonts, sidebar, top bar, cards, tool tiles, sign-in.
+- [x] Self-host fonts and keep the same-origin CSP.
+- [x] Chromium suite and screenshot review.
+- [ ] Owner review and merge into main.
+- [ ] Review every tool screen in the dark theme.
+- [ ] Firefox, Safari and installed Amazon Linux acceptance.
+- [ ] Greeting header and stat cards on the dashboard, as in the design canvas.

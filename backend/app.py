@@ -281,11 +281,11 @@ def application(env, start_response):
     try:
         path=env.get('PATH_INFO','/')
         if not path.startswith('/api/'):
-            static={'/':'index.html','/app.js':'app.js','/hosting.js':'hosting.js','/files.js':'files.js','/file_editor.js':'file_editor.js','/style.css':'style.css','/logo.svg':'logo.svg'}
+            static={'/':'index.html','/app.js':'app.js','/hosting.js':'hosting.js','/files.js':'files.js','/file_editor.js':'file_editor.js','/style.css':'style.css','/logo.svg':'logo.svg','/contour.svg':'contour.svg','/fonts/fraunces.woff2':'fonts/fraunces.woff2','/fonts/fraunces-italic.woff2':'fonts/fraunces-italic.woff2','/fonts/geist.woff2':'fonts/geist.woff2','/fonts/geist-mono.woff2':'fonts/geist-mono.woff2'}
             if path not in static or env['REQUEST_METHOD']!='GET':
                 raise c.Problem('Not found.',404)
             file=c.ROOT/'frontend'/static[path]
-            types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml'}
+            types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2'}
             headers[0]=('Content-Type',types[file.suffix])
             output=file.read_bytes()
         else:

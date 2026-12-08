@@ -80,6 +80,20 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## Unreleased — interface redesign (branch redesign/ui)
+
+- Restyle the panel with a drafting-table theme: vellum ground, graphite text and
+  one cobalt accent, with matching light and dark palettes.
+- Use Fraunces for titles and figures, Geist for interface text and Geist Mono for
+  paths and sizes. The fonts are self-hosted under `frontend/fonts` (SIL Open Font
+  License) so the same-origin Content-Security-Policy still holds.
+- Light sidebar with an accent marker on the current page; pill buttons and search;
+  rounded cards; tool tiles with icon wells and a quiet Planned label.
+- New sign-in screen: a dark brand panel with original contour artwork beside the form.
+- New logo mark. File Manager and editor bars move to the light surface.
+- No API, agent or database changes. The design source is the Doop canvas
+  "almaPanel — UI redesign".
+
 ## 0.1.0-alpha.17
 
 - Make dashboard groups foldable. Folded groups are remembered per browser,
