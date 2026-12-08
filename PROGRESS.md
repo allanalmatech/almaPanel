@@ -392,7 +392,7 @@ profile. Existing servers re-run it.
 - Open: confirm the AL2023 Sieve package on EC2, DKIM signing, spam filtering,
   greylisting, routing and the importer.
 
-## 2026-12-08 · Interface redesign (branch redesign/ui)
+## 2026-12-08 · 0.1.0-alpha.18 interface redesign
 
 The owner asked for a more aesthetic interface. The design was explored on a Doop
 canvas (dashboard, File Manager in dark mode and sign-in), then ported to
@@ -409,3 +409,6 @@ added to the static allowlist in `backend/app.py`.
   Manager selection, editor, and sign-in on desktop and phone.
 - Open: owner review, dark-theme screenshot pass of every tool screen, Firefox and
   Safari checks, and acceptance on the installed Amazon Linux panel.
+- Released as 0.1.0-alpha.18, the first GitHub Release for the signed dashboard
+  updater. Servers upgrading from alpha.16 should re-run `installer/enable-mail.sh`
+  for the alpha.17 mail filters, because releases replace application code only.

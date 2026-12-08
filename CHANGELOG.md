@@ -80,7 +80,7 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
-## Unreleased — interface redesign (branch redesign/ui)
+## 0.1.0-alpha.18 — interface redesign
 
 - Restyle the panel with a drafting-table theme: vellum ground, graphite text and
   one cobalt accent, with matching light and dark palettes.
@@ -93,6 +93,7 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - New logo mark. File Manager and editor bars move to the light surface.
 - No API, agent or database changes. The design source is the Doop canvas
   "almaPanel — UI redesign".
+- First release published for the signed dashboard updater.
 
 ## 0.1.0-alpha.17
 

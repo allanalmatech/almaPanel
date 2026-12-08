@@ -572,12 +572,12 @@ The full list, phases and requirements are in docs/ROADMAP.md.
   package, then test an autoreply and a filter end to end.
 - [ ] DKIM signing, spam filtering and greylisting, Email Routing and Address Importer.
 
-## Interface redesign (branch redesign/ui)
+## Alpha.18 interface redesign
 
 - [x] Theme layer: palette, fonts, sidebar, top bar, cards, tool tiles, sign-in.
 - [x] Self-host fonts and keep the same-origin CSP.
 - [x] Chromium suite and screenshot review.
-- [ ] Owner review and merge into main.
+- [x] Merge into main and publish 0.1.0-alpha.18.
 - [ ] Review every tool screen in the dark theme.
 - [ ] Firefox, Safari and installed Amazon Linux acceptance.
 - [ ] Greeting header and stat cards on the dashboard, as in the design canvas.
