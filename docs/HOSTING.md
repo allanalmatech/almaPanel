@@ -91,6 +91,10 @@ secondary synchronization and DNSSEC remain separate work.
   root after successful initialization. If the final Nginx change fails, the
   new files and database may still exist. Review Operation History or the
   agent log before trying again.
+- **Easy Web** is available under App Installer with the same HTTPS and empty
+  MariaDB requirements. almaPanel downloads only the pinned `v1.0.0` release
+  from `allanalmatech/easyWeb`, verifies its SHA-256 checksum, initializes it as
+  the hosting account and promotes the new document root after setup succeeds.
 - **Git Deployment** stages a public provider branch into a new folder. Review
   the result, then change the domain’s document root. Keep the previous
   folder if you need to switch back. Private credentials, build scripts and

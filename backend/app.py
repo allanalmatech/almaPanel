@@ -265,6 +265,8 @@ def api(env, body, db, headers):
             return hosting.databases(db, user, account, method, body, ip)
         if action == 'wordpress' and method == 'POST':
             return hosting.wordpress(db, user, account, body, ip)
+        if action == 'easy-web' and method == 'POST':
+            return hosting.easy_web(db, user, account, body, ip)
         if action == 'git' and method == 'POST':
             return hosting.git_release(db, user, account, body, ip)
         if action == 'metrics' and method == 'GET':

@@ -116,7 +116,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Node.js App Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Python App Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Ruby App Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Application Installer | Software | Partial | Checksum-verified WordPress | Real PHP and MariaDB initialization | Ubuntu 24.04 / AL2023 | Other installers remain open |
+| Application Installer | Software | Partial | Checksum-verified Easy Web and WordPress | Unit-tested Easy Web packaging; real PHP and MariaDB WordPress initialization | Ubuntu 24.04 / AL2023 | Other installers remain open |
 | WordPress Manager | Software | Partial | New site installation | Real PHP and MariaDB initialization | Ubuntu 24.04 / AL2023 | Updates, plugin/theme management and staging remain open |
 | Composer | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Git Deployment | Software | Partial | Public branch staging under tenant UID | URL and ref validation | Ubuntu 24.04 / AL2023 | Domain promotion is manual; no automatic workflows |

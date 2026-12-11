@@ -80,6 +80,13 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.19
+
+- Add a checksum-pinned Easy Web 1.0.0 application installer backed by
+  `allanalmatech/easyWeb`.
+- Install Easy Web under the hosting account with the existing TLS, empty
+  MariaDB, staged extraction and document-root promotion safeguards.
+
 ## 0.1.0-alpha.18 — interface redesign
 
 - Restyle the panel with a drafting-table theme: vellum ground, graphite text and

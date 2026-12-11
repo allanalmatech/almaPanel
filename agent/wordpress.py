@@ -60,28 +60,28 @@ def fetch_release(path):
         raise ValueError('WordPress archive failed checksum verification.')
 
 
-def install(root, request):
+def install_release(root, request, *, name, version, wrapper, fetch):
     destination = files.components(request.get('destination'))
     if not destination:
-        raise ValueError('Choose a new WordPress folder.')
+        raise ValueError(f'Choose a new {name} folder.')
     db = request['database']
     if not re.fullmatch(r'ap[a-f0-9]{24}', db):
-        raise ValueError('Invalid WordPress database name.')
+        raise ValueError(f'Invalid {name} database name.')
     url = request['url']
     if not re.fullmatch(r'https://[a-z0-9.-]+', url):
-        raise ValueError('WordPress requires an HTTPS site hostname.')
+        raise ValueError(f'{name} requires an HTTPS site hostname.')
     if not re.fullmatch(r'[A-Za-z0-9_~-]{16,96}', request['db_password']):
         raise ValueError('Invalid database password format.')
     with tempfile.TemporaryDirectory(prefix='.alma-wp-') as folder:
         archive = Path(folder) / 'wordpress.zip'
-        fetch_release(archive)
-        # The pinned archive includes one wordpress/ wrapper. Move its contents
+        fetch(archive)
+        # The pinned archive includes one known wrapper. Move its contents
         # into the staged directory before it is published.
         def prepare(stage):
-            with files.folder(stage, ['wordpress']) as wrapper:
-                for name, _ in files.entries(wrapper):
-                    files.move_entry(wrapper, name, stage, name)
-            os.rmdir('wordpress', dir_fd=stage)
+            with files.folder(stage, [wrapper]) as source:
+                for entry, _ in files.entries(source):
+                    files.move_entry(source, entry, stage, entry)
+            os.rmdir(wrapper, dir_fd=stage)
             with files.folder(stage, ['wp-content']) as content:
                 for name in ('plugins', 'themes', 'uploads'):
                     try:
@@ -109,12 +109,17 @@ def install(root, request):
                                     pass_fds=(stage,), input=json.dumps(request['admin']), text=True,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=35, env=env)
             if result.returncode:
-                raise ValueError('WordPress initialization failed. Use an empty database and check PHP MySQL support.')
+                raise ValueError(f'{name} initialization failed. Use an empty database and check PHP MySQL support.')
 
         source = os.open(folder, files.NOFOLLOW_DIR)
         try:
             files.extract_zip(source, ['wordpress.zip'], root, destination, max_bytes=LIMIT, prepare=prepare)
         finally:
             os.close(source)
-    return {'message': 'WordPress installed in a new folder. Set the domain’s document root to this folder.',
-            'version': VERSION, 'document_root': '/'.join(destination)}
+    return {'message': f'{name} installed in a new folder. Set the domain’s document root to this folder.',
+            'version': version, 'document_root': '/'.join(destination)}
+
+
+def install(root, request):
+    return install_release(root, request, name='WordPress', version=VERSION,
+                           wrapper='wordpress', fetch=fetch_release)

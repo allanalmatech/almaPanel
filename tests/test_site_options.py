@@ -86,6 +86,10 @@ class Rendering(unittest.TestCase):
         self.assertIn('try_files $uri $uri/ /index.php?$args;', config)
         self.assertNotIn('location ^~ /media', config)
 
+    def test_easy_web_uses_permalink_fallback(self):
+        config = self.render({}, application='easy-web')
+        self.assertIn(' location / { try_files $uri $uri/ /index.php?$args; }', config)
+
 
 def free_port():
     with socket.socket() as probe:

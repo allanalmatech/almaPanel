@@ -59,7 +59,7 @@ const catalog=[
         ['SSH Access','soon-ssh-access',5,'Manage keys for secure shell access',SOON],['Leech Protection','soon-leech-protection',11,'Lock shared passwords for protected folders',SOON],
         ['ModSecurity','soon-modsecurity',11,'Web application firewall rules for your websites',SOON],['Malware Scanner','soon-malware-scanner',11,'Scan website files for known malware',SOON]]},
     {label:'Software',tools:[['PHP Settings','php',5,'Manage resource settings and errors for your PHP-FPM pool'],['Optimize Website','optimize',4,'Compress text content so pages load faster'],
-        ['PHP Version Manager','soon-php-versions',5,'Choose a PHP version for each website',SOON],['App Installer','soon-app-installer',15,'Install popular web applications in a few steps',SOON],
+        ['PHP Version Manager','soon-php-versions',5,'Choose a PHP version for each website',SOON],['App Installer','app-installer',15,'Install reviewed web applications in a few steps'],
         ['Setup Node.js App','soon-nodejs',5,'Run a Node.js application behind your domain',SOON],['Setup Python App','soon-python',5,'Run a Python application behind your domain',SOON],
         ['Application Manager','soon-application-manager',15,'Start, stop and monitor your applications',SOON],['PHP PEAR Packages','soon-pear',15,'Install PHP extension packages for your account',SOON],
         ['Perl Modules','soon-perl',15,'Install Perl modules for your account',SOON]]},
@@ -161,10 +161,10 @@ if(page==='availability'){
         ['SSL/TLS and DNS', 'Certificate upload, ACME, renewal and forward zones', 'Public DNS and optional Certbot/BIND setup'],
         ['Email', 'Mailboxes, mail quotas and forwarders', 'Requires optional Postfix and Dovecot setup'],
         ['Transfer', 'Key-only SFTP', 'Enable the separate SFTP listener first'],
-        ['Software', 'WordPress, public Git staging, PHP settings and PHP jobs', 'WordPress needs a site certificate and empty MariaDB database'],
+        ['Software', 'Easy Web, WordPress, public Git staging, PHP settings and PHP jobs', 'Application installs need a site certificate and empty MariaDB database'],
         ['Security', 'TOTP, API tokens, directory passwords and website IP rules', 'Directory passwords require HTTPS and a dedicated document root'],
         ['Backups', 'Manual and scheduled website ZIPs with restore', 'SQL exports are separate'],
-        ['Planned', 'Tiles marked Planned on the dashboard, including FTP, Web Disk, mail filters and autoresponders, Node.js and Python apps, PHP versions and an app installer', 'See the repository feature matrix and roadmap']
+        ['Planned', 'Tiles marked Planned on the dashboard, including FTP, Web Disk, mail filters and autoresponders, Node.js and Python apps, and PHP versions', 'See the repository feature matrix and roadmap']
     ].map(row=>row.map(esc))));
     return;
 }
@@ -199,6 +199,7 @@ if(page==='dns-lookup'){dnsLookupView(epoch);return;}
 if(page==='cron'){await cronView(epoch);return;}
 if(page==='php'){await phpView(epoch);return;}
 if(page==='wordpress'){await wordpressView(epoch);return;}
+if(page==='app-installer'){await appInstallerView(epoch);return;}
 if(page==='git'){gitView(epoch);return;}
 if(page==='trash'){await trashView(epoch);return;}
 if(page==='usage'){await stats();view('Disk usage','Actual account directory size; disk quotas are not enforced.',`<section class="panel"><p>Current measurements appear in the Statistics panel.</p><button id="reload">Refresh measurements</button></section>`);$('#reload').onclick=route;return;}

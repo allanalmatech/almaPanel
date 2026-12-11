@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
-from agent import databases, deployments, dns, file_tools, metrics, php_settings, sftp_access, site_security, sites
+from agent import databases, deployments, dns, easy_web, file_tools, metrics, php_settings, sftp_access, site_security, sites
 from agent.files import operate
 from backend import core as c, schedules, security
 from tests import test_core
@@ -280,6 +280,48 @@ class FileTools(unittest.TestCase):
         self.assertEqual(listed['entries'], [{'path': 'page.txt', 'size': 8}])
         self.op('extract', 'pack.zip', destination='new')
         self.assertEqual((self.root / 'new' / 'page.txt').read_text(), 'contents')
+
+
+class EasyWebInstaller(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / 'public_html'
+        self.root.mkdir()
+        self.rootfd = os.open(self.root, file_tools.NOFOLLOW_DIR)
+        self.addCleanup(os.close, self.rootfd)
+        self.request = {
+            'destination': 'easy-web',
+            'database': 'ap' + 'a' * 24,
+            'db_password': 'valid_password_123',
+            'url': 'https://example.com',
+            'admin': {'title': 'Site', 'username': 'admin', 'email': 'admin@example.com',
+                      'password': 'long-admin-password'},
+        }
+
+    @staticmethod
+    def archive(path, wrapper=easy_web.WRAPPER):
+        with zipfile.ZipFile(path, 'w') as package:
+            package.writestr(f'{wrapper}/index.php', '<?php')
+            package.writestr(f'{wrapper}/wp-content/', '')
+
+    def test_installs_pinned_release_through_hardened_wordpress_setup(self):
+        with patch.object(easy_web, 'fetch_release', side_effect=self.archive), \
+                patch('agent.wordpress.subprocess.run', return_value=Mock(returncode=0)):
+            result = easy_web.install(self.rootfd, self.request)
+        self.assertEqual(result['version'], '1.0.0')
+        self.assertEqual(result['document_root'], 'easy-web')
+        self.assertTrue((self.root / 'easy-web' / 'index.php').is_file())
+        config = (self.root / 'easy-web' / 'wp-config.php').read_text()
+        self.assertIn("define('DB_NAME', 'ap" + 'a' * 24 + "');", config)
+        self.assertNotIn(easy_web.WRAPPER, os.listdir(self.root / 'easy-web'))
+
+    def test_rejects_archive_with_an_unexpected_wrapper(self):
+        with patch.object(easy_web, 'fetch_release', side_effect=lambda path: self.archive(path, 'wrong')), \
+                patch('agent.wordpress.subprocess.run', return_value=Mock(returncode=0)), \
+                self.assertRaises((FileNotFoundError, ValueError)):
+            easy_web.install(self.rootfd, self.request)
+        self.assertFalse((self.root / 'easy-web').exists())
 
 
 class Validation(unittest.TestCase):

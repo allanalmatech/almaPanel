@@ -183,6 +183,18 @@ def wordpress(db, user, account, body, ip):
     c.audit(db, user['id'], 'wordpress.install', host, ip)
     return result
 
+
+def easy_web(db, user, account, body, ip):
+    host = c.domain(body.get('domain'))
+    find_domain(db, account, host)
+    require_domain_proof(db, user, account, host)
+    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password')
+    values = {key: body.get(key) for key in keys}
+    result = c.rpc('easy_web.install', name=account['name'], domain=host, **values)
+    c.audit(db, user['id'], 'easy_web.install', host, ip)
+    return result
+
+
 def php(db, user, account, method, env, body, ip):
     if method == 'GET':
         query = parse_qs(env.get('QUERY_STRING', ''))

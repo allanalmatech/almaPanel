@@ -366,6 +366,7 @@ This section reconciles the user’s alpha.2 checklist. Items remain open until 
 
 ### Application installer and WordPress
 
+- [x] Easy Web checksum-pinned install from `allanalmatech/easyWeb`
 - [ ] WordPress/Joomla/Drupal/phpBB/PrestaShop installs
 - [ ] database/TLS setup
 - [ ] versions/core/plugins/themes

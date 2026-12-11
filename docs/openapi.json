@@ -5026,6 +5026,9 @@
         }
       }
     },
+    "/accounts/{id}/easy-web": {
+      "$ref": "#/paths/~1accounts~1{id}~1wordpress"
+    },
     "/updates": {
       "get": {
         "summary": "Read software update status (administrator)",

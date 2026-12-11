@@ -409,10 +409,16 @@ def website_options(operation, account, data, args):
     return {'message': labels[section] + ' applied.', section: value}
 
 
-def install_wordpress(account, data, args):
+def install_wordpress(account, data, args, easy_web=False):
     from copy import deepcopy
-    from agent.wordpress import VERSION
+    if easy_web:
+        from agent.easy_web import SOURCE_COMMIT, VERSION
+    else:
+        from agent.wordpress import VERSION
     import re
+
+    product = 'Easy Web' if easy_web else 'WordPress'
+    application = 'easy-web' if easy_web else 'wordpress'
 
     host = domain(args.get('domain'))
     meta = data[account]
@@ -422,7 +428,7 @@ def install_wordpress(account, data, args):
     if setting.get('privacy'):
         raise ValueError('Remove directory privacy rules before switching this document root.')
     if not setting.get('tls'):
-        raise ValueError('Install a valid TLS certificate before configuring WordPress.')
+        raise ValueError(f'Install a valid TLS certificate before configuring {product}.')
     root = sites.docroot(args.get('destination'))
     if not root:
         raise ValueError('Choose a new folder within public_html.')
@@ -433,7 +439,7 @@ def install_wordpress(account, data, args):
         raise ValueError('Select a MariaDB database owned by this account.')
     db = databases.identifier(account, slug)
     if databases.mariadb(run, f"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='{db}';").strip() != '0':
-        raise ValueError('WordPress needs an empty, dedicated database.')
+        raise ValueError(f'{product} needs an empty, dedicated database.')
     password = args.get('db_password')
     if not password:
         raise ValueError('Supply the current database password.')
@@ -445,27 +451,30 @@ def install_wordpress(account, data, args):
     if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
         raise ValueError('Enter a site title of 1–120 characters.')
     if not isinstance(username, str) or not re.fullmatch(r'[a-zA-Z0-9_.@-]{3,40}', username):
-        raise ValueError('Enter a WordPress administrator username of 3–40 characters.')
+        raise ValueError(f'Enter a {product} administrator username of 3–40 characters.')
     if (not isinstance(email, str) or len(email) > 254 or
             not re.fullmatch(r'[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}', email)):
-        raise ValueError('Enter a valid WordPress administrator email address.')
+        raise ValueError(f'Enter a valid {product} administrator email address.')
     if not isinstance(secret, str) or not 16 <= len(secret) <= 128:
-        raise ValueError('Use 16–128 characters for the WordPress password.')
+        raise ValueError(f'Use 16–128 characters for the {product} password.')
     tenant = pwd.getpwnam('ap_' + account)
     home = BASE / account / 'public_html'
     tenant_files(account, tenant, home, {
-        'action': 'wordpress_install', 'destination': root,
+        'action': 'easy_web_install' if easy_web else 'wordpress_install', 'destination': root,
         'database': db, 'db_password': password, 'url': 'https://' + host,
         'admin': {'title': title, 'username': username, 'email': email, 'password': secret},
     })
     before = deepcopy(meta)
+    app_meta = {'type': application, 'version': VERSION}
+    if easy_web:
+        app_meta.update({'source': 'allanalmatech/easyWeb', 'commit': SOURCE_COMMIT})
     meta.setdefault('sites', {})[host] = {**setting, 'root': root, 'force_https': True,
-                                        'application': {'type': 'wordpress', 'version': VERSION}}
+                                        'application': app_meta}
     try:
         apply_sites(account, data, before)
     except Exception:
-        raise ValueError('WordPress files and database were created. The domain could not be switched. Review the Nginx log and set the root manually.') from None
-    return {'message': f'WordPress {VERSION} installed.', 'url': 'https://' + host + '/wp-admin/'}
+        raise ValueError(f'{product} files and database were created. The domain could not be switched. Review the Nginx log and set the root manually.') from None
+    return {'message': f'{product} {VERSION} installed.', 'url': 'https://' + host + '/wp-admin/'}
 
 
 def dispatch(operation,args):
@@ -562,6 +571,8 @@ def dispatch(operation,args):
         return dns.replace(operation, account, data, args, run, configs, lambda: save(data))
     if operation == 'wordpress.install':
         return install_wordpress(account, data, args)
+    if operation == 'easy_web.install':
+        return install_wordpress(account, data, args, easy_web=True)
     if operation in ('database.export', 'database.import', 'database.download', 'database.export_delete'):
         tenant = pwd.getpwnam('ap_' + account)
         home = BASE / account / 'public_html'
