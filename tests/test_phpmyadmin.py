@@ -77,9 +77,9 @@ class SignonScript(unittest.TestCase):
             except OSError:
                 time.sleep(0.1)
 
-    def get(self, path):
+    def get(self, path, cookie=None):
         connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5)
-        connection.request('GET', path)
+        connection.request('GET', path, headers={'Cookie': cookie} if cookie else {})
         response = connection.getresponse()
         body = response.read().decode()
         connection.close()
@@ -105,6 +105,11 @@ class SignonScript(unittest.TestCase):
         status, _, body = self.get('/almapanel-signon.php?token=' + token)
         self.assertEqual(status, 403)
         self.assertIn('already been used', body)
+        # The same browser reloading the used link goes on to phpMyAdmin.
+        status, headers, _ = self.get('/almapanel-signon.php?token=' + token, cookie.split(';')[0])
+        self.assertEqual(status, 303)
+        self.assertEqual(headers['Location'], 'index.php')
+        self.assertEqual(self.get('/almapanel-signon.php?token=' + token, 'AlmaPanelSSO=forged')[0], 403)
 
     def test_rejects_expired_malformed_and_foreign_logins(self):
         for fields in ({'expires': int(time.time()) - 1}, {'user': 'root'}, {'password': "x'; DROP"}):

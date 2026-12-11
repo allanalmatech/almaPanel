@@ -48,6 +48,18 @@ $path = TOKEN_DIR . '/' . $token . '.json';
 $raw = @file_get_contents($path);
 @unlink($path);
 if ($raw === false) {
+    // A repeated load of a used link (a reload, or a retry after the browser's
+    // certificate warning) goes on to phpMyAdmin when this browser already
+    // holds a sign-in from it; the token itself still works only once.
+    if (isset($_COOKIE['AlmaPanelSSO'])) {
+        start_session();
+        $signed = preg_match('/^ap_pma_[a-z][a-z0-9]{2,15}$/', (string)($_SESSION['PMA_single_signon_user'] ?? '')) === 1;
+        session_write_close();
+        if ($signed) {
+            header('Location: index.php', true, 303);
+            exit;
+        }
+    }
     stop('This sign-in link has already been used or has expired.');
 }
 $data = json_decode($raw, true);
