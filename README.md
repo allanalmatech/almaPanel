@@ -80,7 +80,7 @@ curl -fsSL https://install.almatechconsults.com/almapanel.sh | sudo bash
 Developed and owned by **Alma Tech Labs Inc.**
 - Website: https://almatechconsults.com
 - Email: almatechuganda@gmail.com
-- Telephone: +256 700 868 939
+- Telephone: +256 700 868 939, +256 702 448 951
 
 © 2026 Alma Tech Labs Inc. All Rights Reserved.
 Licensing terms are **pending owner approval**, not implicitly MIT/GPL or another open-source license. See [LICENSE](LICENSE) and [docs/LICENSING.md](docs/LICENSING.md). Original icons, branding and code; no proprietary cPanel assets. Not affiliated with cPanel.

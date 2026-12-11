@@ -1,7 +1,7 @@
 # Security policy and threat model
 Copyright © 2026 Alma Tech Labs Inc. · LicenseRef-AlmaTech-Pending
 
-**Evaluation alpha. Do not use for untrusted multi-tenant production hosting.** Report vulnerabilities privately to almatechuganda@gmail.com (+256 700 868 939). Do not include live credentials, private keys or personal customer data. No response-time SLA is promised by this source delivery.
+**Evaluation alpha. Do not use for untrusted multi-tenant production hosting.** Report vulnerabilities privately to almatechuganda@gmail.com (+256 700 868 939 or +256 702 448 951). Do not include live credentials, private keys or personal customer data. No response-time SLA is promised by this source delivery.
 
 ## Threats addressed in implemented code
 - Unauthenticated access: server-side sessions, high-entropy cookie IDs, hashed session IDs, scrypt passwords, single-use setup token.

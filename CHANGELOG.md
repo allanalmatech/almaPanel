@@ -80,6 +80,11 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.24 — contact details
+
+- Added +256 702 448 951 to the contact details on the sign-in page, the
+  About page, the README and the security policy.
+
 ## 0.1.0-alpha.23 — product wording
 
 - Easy Web is described as Alma Technology's publishing platform for
