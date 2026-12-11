@@ -306,7 +306,7 @@ class EasyWebInstaller(unittest.TestCase):
             package.writestr(f'{wrapper}/wp-content/', '')
 
     def test_installs_pinned_release_through_hardened_wordpress_setup(self):
-        self.assertGreaterEqual(easy_web.EXPANDED_LIMIT, 137461957)
+        self.assertGreaterEqual(easy_web.EXPANDED_LIMIT, 137461751)
         with patch.object(easy_web, 'fetch_release', side_effect=self.archive), \
                 patch('agent.wordpress.subprocess.run', return_value=Mock(returncode=0)):
             result = easy_web.install(self.rootfd, self.request)

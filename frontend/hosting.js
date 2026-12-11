@@ -967,7 +967,7 @@ async function appInstallerView(epoch) {
         '<p class="muted">Available once the steps under “Before you install” are complete.</p>';
     view('App Installer', 'Install checksum-verified applications from reviewed sources.',
         `${sites.length && sql.length ? '' : checklist}<section class="panel"><h2>WordPress 7.1.4</h2><p>Automatic installation from the checksum-pinned GPL release at wordpress.org.</p>${automaticForm('wordpress-app', 'WordPress', 'wordpress')}</section>
-        <section class="panel"><h2>Easy Web 1.0.0</h2><p>Automatic installation of Alma Technology's publishing platform for websites and blogs.</p>${automaticForm('easy-web', 'Easy Web', 'easy-web')}</section>
+        <section class="panel"><h2>Easy Web 1.0.0</h2><p>Publishing platform developed by Alma Tech Labs Inc.</p>${automaticForm('easy-web', 'Easy Web', 'easy-web')}</section>
         <section class="panel"><h2>ClassicPress 2.8.0</h2><p>Automatic installation of the free GPL business CMS from its immutable official release.</p>${automaticForm('classicpress', 'ClassicPress', 'classicpress')}</section>`);
     const bindInstaller = (id, endpoint, label) => {
         if (!$(`#${id}-form`)) return;

@@ -11,11 +11,11 @@ else:
     from wordpress import install_release
 
 VERSION = '1.0.0'
-SOURCE_COMMIT = '6912cd8d338dc74369ca8b6bcab0654f2e59ae98'
-ARCHIVE_SHA256 = 'a3990186061ce14ec6588538f83de24bb590c1bc63327492b79ecd9b3a1706b7'
+SOURCE_COMMIT = '0bbc90f4ccb00402b8b6c7c0c2251ec2ee9c40b6'
+ARCHIVE_SHA256 = 'cd2fc8db5a1861d3475111485f03ed4d2b8c4b7329fd3b4405b17d8766ae4d51'
 ARCHIVE_PATH = f'/allanalmatech/easyWeb/zip/{SOURCE_COMMIT}'
 WRAPPER = f'easyWeb-{SOURCE_COMMIT}'
-# The reviewed archive expands to 137,461,957 bytes.
+# The reviewed archive expands to 137,461,751 bytes.
 EXPANDED_LIMIT = 160 * 1024 * 1024
 
 

@@ -137,7 +137,7 @@ secondary synchronization and DNSSEC remain separate work.
   new files and database may still exist. Review Operation History or the
   agent log before trying again.
 - **Easy Web** is available under App Installer with the same HTTPS and empty
-  MariaDB requirements. almaPanel downloads only the pinned `v1.0.0` release
+  MariaDB requirements. almaPanel downloads only the pinned Easy Web 1.0 source
   from `allanalmatech/easyWeb`, verifies its SHA-256 checksum, initializes it as
   the hosting account and promotes the new document root after setup succeeds.
 - **ClassicPress** is an automatic GPL CMS install with the same HTTPS and
