@@ -9,7 +9,7 @@
 # must match it. Pass --sha256 to pin a hash you copied from phpmyadmin.net.
 set -Eeuo pipefail
 umask 022
-VERSION=5.2.3
+PMA_VERSION=5.2.3
 PORT=8444
 EXPECTED=''
 while [[ $# -gt 0 ]]; do
@@ -32,11 +32,11 @@ STATE=/etc/almapanel/phpmyadmin.json
 APP=/opt/almapanel-phpmyadmin
 DATA=/var/lib/almapanel-phpmyadmin
 CONF=/etc/almapanel-phpmyadmin
-NAME="phpMyAdmin-$VERSION-all-languages"
-URL="https://files.phpmyadmin.net/phpMyAdmin/$VERSION/$NAME.tar.xz"
+NAME="phpMyAdmin-$PMA_VERSION-all-languages"
+URL="https://files.phpmyadmin.net/phpMyAdmin/$PMA_VERSION/$NAME.tar.xz"
 
 if [[ -f $STATE && -z $EXPECTED ]]; then
- EXPECTED=$("$PANEL_PY" -I -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["sha256"] if s.get("version")==sys.argv[2] else "")' "$STATE" "$VERSION")
+ EXPECTED=$("$PANEL_PY" -I -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["sha256"] if s.get("version")==sys.argv[2] else "")' "$STATE" "$PMA_VERSION")
 fi
 
 if [[ $ID == amzn ]]; then
@@ -53,7 +53,7 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-echo "Downloading phpMyAdmin $VERSION…"
+echo "Downloading phpMyAdmin $PMA_VERSION…"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$work/release.tar.xz" "$URL"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$work/release.tar.xz.sha256" "$URL.sha256"
 curl -fsSL --proto '=https' --tlsv1.2 -o "$work/release.tar.xz.asc" "$URL.asc"
@@ -75,7 +75,7 @@ echo "Verified $NAME.tar.xz (SHA-256 $actual)."
 getent passwd almapanel-pma >/dev/null ||
  useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin almapanel-pma
 
-release="$APP/releases/$VERSION"
+release="$APP/releases/$PMA_VERSION"
 if [[ ! -d $release ]]; then
  install -d -m 755 "$APP/releases"
  tar -xJf "$work/release.tar.xz" -C "$work"
@@ -130,9 +130,9 @@ if ! nginx -t 2>/dev/null; then
 fi
 systemctl reload nginx
 
-printf '{"version": "%s", "port": %s, "sha256": "%s"}\n' "$VERSION" "$PORT" "$actual" > "$work/state.json"
+printf '{"version": "%s", "port": %s, "sha256": "%s"}\n' "$PMA_VERSION" "$PORT" "$actual" > "$work/state.json"
 install -m 644 "$work/state.json" "$STATE"
-echo "phpMyAdmin $VERSION is ready on port $PORT. Open it from Databases → phpMyAdmin in almaPanel."
+echo "phpMyAdmin $PMA_VERSION is ready on port $PORT. Open it from Databases → phpMyAdmin in almaPanel."
 if [[ $bind == 127.0.0.1 ]]; then
  echo "Add the port to your SSH tunnel: ssh -L 8443:127.0.0.1:8443 -L $PORT:127.0.0.1:$PORT …"
 else
