@@ -345,8 +345,9 @@ async function databaseView(epoch) {
         return;
     }
     view('Databases', 'Create databases and database users, and choose which users can use each database.',
-        (data.phpmyadmin ? `<div class="toolbar database-tools"><button class="subtle" id="db-phpmyadmin">phpMyAdmin</button>
-            <a class="button-link subtle" href="#database-wizard">Database Wizard</a></div>` : '') +
+        `<div class="toolbar database-tools">${data.phpmyadmin ? '<button class="subtle" id="db-phpmyadmin">phpMyAdmin</button>'
+            : '<a class="button-link subtle" href="#phpmyadmin">phpMyAdmin</a>'}
+            <a class="button-link subtle" href="#database-wizard">Database Wizard</a></div>` +
         `<section class="panel"><form id="database-form"><h2>Create new database</h2>
             <label>New database${prefix}<input name="label" required maxlength="40" pattern="[a-z0-9][a-z0-9_]{0,39}" autocomplete="off"></span></label>
             ${engineSelect}<p class="muted">${data.databases.length} of ${data.limit} databases.</p>
