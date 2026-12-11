@@ -939,6 +939,21 @@ async function appInstallerView(epoch) {
     // An installer needs an empty MariaDB database and a user with ALL PRIVILEGES on it.
     const sql = databases.databases.filter(item => item.engine === 'mariadb' &&
         item.users.some(entry => entry.privileges.includes('ALL PRIVILEGES')));
+    // Say exactly which prerequisite is missing instead of one combined sentence per app.
+    const websites = domains.sites.filter(site => !site.kind || site.kind === 'site');
+    const mariadb = databases.databases.filter(item => item.engine === 'mariadb');
+    const step = (done, title, detail) => `<li class="${done ? 'done' : 'todo'}"><strong>${done ? '✓' : '○'} ${title}</strong><br><small class="muted">${detail}</small></li>`;
+    const checklist = `<section class="panel"><h2>Before you install</h2><ul class="checklist">
+        ${step(sites.length > 0, 'A website with a certificate',
+            sites.length ? `Ready: ${sites.map(site => esc(site.name)).join(', ')}.`
+            : websites.length ? `${websites.map(site => esc(site.name)).join(', ')} ${websites.length > 1 ? 'have' : 'has'} no active certificate yet. Add one under <a href="#tls">SSL/TLS</a>.`
+            : 'Add a domain first, then a certificate under <a href="#tls">SSL/TLS</a>.')}
+        ${step(sql.length > 0, 'A MariaDB database with a full-access user',
+            sql.length ? `Ready: ${sql.map(item => esc(item.database)).join(', ')}.`
+            : !databases.engines.includes('mariadb') ? 'MariaDB is not enabled on this server. Ask the server administrator to enable it.'
+            : mariadb.length ? `${mariadb.map(item => esc(item.database)).join(', ')} ${mariadb.length > 1 ? 'have' : 'has'} no user with ALL PRIVILEGES. Add one under <a href="#databases">Databases</a> or use the <a href="#database-wizard">Database Wizard</a>.`
+            : 'Create an empty database and a user with ALL PRIVILEGES in one go with the <a href="#database-wizard">Database Wizard</a>.')}
+        </ul></section>`;
     const automaticForm = (id, name, folder) => sites.length && sql.length ? `<form id="${id}-form">
         <label>Website<select name="domain">${sites.map(site => `<option>${esc(site.name)}</option>`).join('')}</select></label>
         ${databaseLoginFields(sql)}
@@ -949,9 +964,9 @@ async function appInstallerView(epoch) {
         ${field('password', `${name} administrator password`, 'password', 'autocomplete="new-password" minlength="16" maxlength="128"')}
         <label><input type="checkbox" required>Switch the domain to the new ${name} folder after installation.</label>
         <button type="submit">Install ${name}</button></form><p id="${id}-result" role="status"></p>` :
-        '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database with a user that has ALL PRIVILEGES under <a href="#databases">Databases</a> first.</p>';
+        '<p class="muted">Available once the steps under “Before you install” are complete.</p>';
     view('App Installer', 'Install checksum-verified applications from reviewed sources.',
-        `<section class="panel"><h2>WordPress 7.1.4</h2><p>Automatic installation from the checksum-pinned GPL release at wordpress.org.</p>${automaticForm('wordpress-app', 'WordPress', 'wordpress')}</section>
+        `${sites.length && sql.length ? '' : checklist}<section class="panel"><h2>WordPress 7.1.4</h2><p>Automatic installation from the checksum-pinned GPL release at wordpress.org.</p>${automaticForm('wordpress-app', 'WordPress', 'wordpress')}</section>
         <section class="panel"><h2>Easy Web 1.0.0</h2><p>Automatic installation of Alma Technology's GPL publishing platform based on WordPress 7.2.</p>${automaticForm('easy-web', 'Easy Web', 'easy-web')}</section>
         <section class="panel"><h2>ClassicPress 2.8.0</h2><p>Automatic installation of the free GPL business CMS from its immutable official release.</p>${automaticForm('classicpress', 'ClassicPress', 'classicpress')}</section>`);
     const bindInstaller = (id, endpoint, label) => {

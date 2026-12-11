@@ -438,3 +438,9 @@ td,th{border-color:var(--line)}
 .button-link.subtle{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .button-link.subtle:hover{border-color:var(--muted);filter:none}
 .database-tools{justify-content:flex-end;margin:-12px 0 16px}
+
+/* App Installer prerequisites */
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.checklist li { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 10px; }
+.checklist li.done strong { color: var(--ok, #1f7a4d); }
+.checklist li.todo { border-color: var(--blue); }

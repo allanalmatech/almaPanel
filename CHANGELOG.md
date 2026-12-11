@@ -80,6 +80,13 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.22 — App Installer says what is missing
+
+- The App Installer shows one "Before you install" checklist instead of
+  repeating a combined message under every app. It names the website that
+  lacks a certificate, the MariaDB databases that lack a full-access user,
+  or that MariaDB is not enabled, and links to the page that fixes each one.
+
 ## 0.1.0-alpha.21 — phpMyAdmin sign-in fixes from the first server install
 
 - phpMyAdmin sign-in tokens are now group-readable. The agent runs with
