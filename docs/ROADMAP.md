@@ -50,8 +50,8 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 
 | Tool | Status | What it needs |
 |---|---|---|
-| Databases (MariaDB and PostgreSQL) | Available | Each engine enabled on the server |
-| Database Wizard | Planned (B) | Guided flow over the existing database API |
+| Databases (MariaDB and PostgreSQL) | Available (alpha.19) | Separate users, privileges, rename, check and repair |
+| Database Wizard | Available (alpha.19) | — |
 | Remote Database Access | Planned (B) | Host-restricted grants and firewall rules |
 | Database Manager (phpMyAdmin-style) | Planned (B) | A web database client behind panel sign-in, in its own PHP pool |
 

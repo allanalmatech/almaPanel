@@ -135,6 +135,100 @@ with tempfile.TemporaryDirectory() as temp:
             page.locator('#mail-create [name=quota_mib]').fill('32')
             page.get_by_role('button',name='Create mailbox',exact=True).click()
             page.get_by_text('Mail configuration saved.',exact=True).wait_for()
+            # Databases: separate databases and users, privileges, wizard (stateful API stand-in).
+            sql_state = {'databases': [], 'users': [], 'calls': []}
+            all_privileges = ['ALTER', 'ALTER ROUTINE', 'CREATE', 'CREATE ROUTINE', 'CREATE TEMPORARY TABLES', 'CREATE VIEW',
+                              'DELETE', 'DROP', 'EVENT', 'EXECUTE', 'INDEX', 'INSERT', 'LOCK TABLES', 'REFERENCES', 'SELECT',
+                              'SHOW VIEW', 'TRIGGER', 'UPDATE']
+
+            def sql_listing():
+                return {'engines': ['mariadb'], 'limit': 10, 'user_limit': 20, 'prefix': 'browserhost_',
+                        'privileges': all_privileges, 'postgresql_shared': False,
+                        'databases': [{**item, 'users': [{'user': user['user'], 'privileges': user['grants'][item['label']]}
+                                                         for user in sql_state['users'] if item['label'] in user['grants']]}
+                                      for item in sql_state['databases']],
+                        'users': [{'user': user['user'], 'engine': 'mariadb', 'legacy': False, 'databases': sorted(user['grants'])}
+                                  for user in sql_state['users']]}
+
+            def browser_databases(route):
+                if route.request.method == 'GET':
+                    route.fulfill(json=sql_listing())
+                    return
+                body = route.request.post_data_json
+                sql_state['calls'].append(body)
+                action = body['action']
+                if action == 'create':
+                    item = {'label': body['label'], 'engine': 'mariadb', 'database': 'browserhost_' + body['label'], 'legacy': False,
+                            'bytes': 16384, 'host': 'localhost', 'database_port': 3306}
+                    sql_state['databases'].append(item)
+                    route.fulfill(json={**item, 'message': f'Database {item["database"]} created.'})
+                elif action == 'user_create':
+                    assert len(body['password']) == 24 or body['password'] == ''
+                    user = {'user': 'browserhost_' + body['username'], 'grants': {}}
+                    sql_state['users'].append(user)
+                    route.fulfill(json={'user': user['user'], 'engine': 'mariadb', 'password': body['password'] or 'generated-password-0000',
+                                        'message': f'User {user["user"]} created.'})
+                elif action == 'grant':
+                    user = next(item for item in sql_state['users'] if item['user'] == body['user'])
+                    user['grants'][body['label']] = body['privileges']
+                    route.fulfill(json={'message': f'{body["user"]} now has {", ".join(body["privileges"])} on browserhost_{body["label"]}.'})
+                elif action == 'check':
+                    route.fulfill(json={'results': [{'table': 'orders', 'type': 'status', 'message': 'OK'}], 'message': 'Checked 1 tables.'})
+                elif action == 'user_password':
+                    route.fulfill(json={'user': body['user'], 'password': body['password'], 'message': f'Password changed for {body["user"]}.'})
+                else:
+                    route.fulfill(status=400, json={'error': 'Unexpected action ' + action})
+            page.route('**/api/accounts/*/databases', browser_databases)
+            open_tool('databases')
+            page.get_by_role('heading', name='Create new database').wait_for()
+            page.locator('#database-form [name=label]').fill('shop')
+            page.get_by_role('button', name='Create database', exact=True).click()
+            page.get_by_text('Database browserhost_shop created.', exact=True).wait_for()
+            page.get_by_role('cell', name='browserhost_shop').wait_for()
+            page.locator('#user-form [name=username]').fill('admin')
+            page.locator('#new-user-generate').click()
+            assert len(page.locator('#new-user-password').input_value()) == 24
+            assert page.locator('#new-user-strength-label').inner_text() in ('Strong', 'Very strong')
+            page.get_by_role('button', name='Create user', exact=True).click()
+            page.get_by_text('User browserhost_admin created.', exact=True).wait_for()
+            assert len(page.locator('#database-secret').input_value()) == 24
+            page.locator('#database-done').click()
+            page.get_by_role('heading', name='Add user to database').wait_for()
+            page.locator('#grant-form').get_by_role('button', name='Add', exact=True).click()
+            page.get_by_role('heading', name='Manage user privileges').wait_for()
+            assert page.locator('#privilege-form [name=all]').is_checked()
+            page.locator('#privilege-form [name=all]').uncheck()
+            for name in ('SELECT', 'INSERT', 'UPDATE'):
+                page.locator(f'#privilege-form [name=privilege][value="{name}"]').check()
+            if os.environ.get('ALMA_QA_DIR'):
+                qa_shot('database-privileges')
+            page.get_by_role('button', name='Make changes', exact=True).click()
+            page.get_by_text('browserhost_admin now has INSERT, SELECT, UPDATE on browserhost_shop.', exact=True).wait_for()
+            assert sql_state['calls'][-1] == {'action': 'grant', 'label': 'shop', 'user': 'browserhost_admin',
+                                              'privileges': ['INSERT', 'SELECT', 'UPDATE']}
+            page.locator('.privileged').filter(has_text='browserhost_admin').wait_for()
+            page.locator('#check-form').get_by_role('button', name='Check database').click()
+            page.get_by_role('cell', name='orders').wait_for()
+            page.get_by_role('row').filter(has_text='browserhost_admin').get_by_role('button', name='Change password').click()
+            page.locator('#change-password').fill('BrowserPassword-1234567')
+            page.locator('#user-password-form [name=password_again]').fill('BrowserPassword-1234567')
+            page.get_by_role('button', name='Change password', exact=True).last.click()
+            page.get_by_text('Password changed for browserhost_admin.', exact=True).wait_for()
+            if os.environ.get('ALMA_QA_DIR'):
+                qa_shot('databases')
+            open_tool('database-wizard')
+            page.get_by_role('heading', name='Step 1: Create a database').wait_for()
+            page.locator('#wizard-db [name=label]').fill('blog')
+            page.get_by_role('button', name='Next step').click()
+            page.get_by_role('heading', name='Step 2: Create a database user').wait_for()
+            page.locator('#wizard-user [name=username]').fill('blog')
+            page.get_by_role('button', name='Create user').click()
+            page.get_by_role('heading', name='Step 3: Add user to the database').wait_for()
+            page.get_by_role('button', name='Make changes', exact=True).click()
+            page.get_by_role('heading', name='Step 4: Complete').wait_for()
+            assert page.locator('#wizard-secret').input_value() == 'generated-password-0000'
+            assert sql_state['calls'][-1]['privileges'] == ['ALL PRIVILEGES']
+            page.unroute('**/api/accounts/*/databases')
             website = Path(temp) / 'website'
             private = Path(temp) / 'private'
             website.mkdir()

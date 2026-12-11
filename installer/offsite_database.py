@@ -58,7 +58,7 @@ def login_password(prompt, from_stdin=False):
     return databases.new_password(value)
 
 
-def managed_database(inventory, account, label, *, active_only=False):
+def managed_database(inventory, account, label, *, active_only=False, username=None):
     name(account)
     databases.label(label)
     meta = inventory.get(account, {})
@@ -66,9 +66,18 @@ def managed_database(inventory, account, label, *, active_only=False):
     entry = meta.get('databases', {}).get(label)
     if meta.get('state') not in states or not entry or entry.get('engine') not in DB_SUFFIX:
         raise ValueError(f'{account}/{label} is outside the eligible managed databases.')
+    database = databases.db_name(account, label, entry)
+    legacy_login = database if 'name' not in entry else None
+    username = username or legacy_login
+    if not username:
+        raise ValueError(f'Choose the database user for {account}/{label} with --user.')
+    if username != legacy_login:
+        grants = meta.get('database_users', {}).get(username, {}).get('grants', {})
+        if label not in grants:
+            raise ValueError(f'{username} has no privileges on {account}/{label}.')
     return {
         'account': account, 'label': label, 'engine': entry['engine'],
-        'database': databases.identifier(account, label),
+        'database': database, 'username': username,
     }
 
 
@@ -125,7 +134,7 @@ def probe(db, options, process, query):
 
 
 def authenticate(db, password):
-    options, env = sqltransfer.connection_options(db['engine'], db['database'], password)
+    options, env = sqltransfer.connection_options(db['engine'], db['database'], password, db.get('username'))
     return options, tenant_options(db, env)
 
 
@@ -151,8 +160,10 @@ def plan(state, inventory):
     for key, saved in sorted(load_registrations(state).items()):
         if not isinstance(saved, dict):
             raise ValueError('Invalid database backup enrollment.')
-        db = managed_database(inventory, saved.get('account'), saved.get('label'))
-        if key != f'{db["account"]}/{db["label"]}' or any(db[field] != saved.get(field) for field in db):
+        db = managed_database(inventory, saved.get('account'), saved.get('label'), username=saved.get('username'))
+        # Enrollments made before alpha.19 have no username; they used the database's own login.
+        expected = {**db, 'username': saved.get('username', db['username'])}
+        if key != f'{db["account"]}/{db["label"]}' or any(expected[field] != saved.get(field, expected[field] if field == 'username' else None) for field in db):
             raise ValueError(f'Database enrollment changed for {key}. Enroll the current managed database.')
         password = saved.get('password')
         if not password:

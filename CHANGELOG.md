@@ -88,6 +88,22 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
   MariaDB, staged extraction and document-root promotion safeguards.
 - Make WordPress available in App Installer and add an automatic,
   checksum-pinned ClassicPress 2.8.0 installer.
+- Databases now work like a familiar hosting panel: databases and database
+  users are separate, both named with the account prefix (`dax_shop`,
+  `dax_admin`). Create, rename and delete databases; create users, change
+  their passwords, rename and delete them; add a user to a database with ALL
+  PRIVILEGES or chosen MariaDB privileges; edit or remove those privileges.
+- Check and repair every table of a MariaDB database.
+- New Database Wizard: create a database, a user and its privileges in three steps.
+- MariaDB grants escape `_`, so a grant on `dax_shop` never matches another name.
+- PostgreSQL databases get a NOLOGIN owner role; assigned users become members
+  and default to that role inside the database, so their tables stay shared.
+  `installer/enable-databases.sh postgresql` switches the managed pg_hba rules
+  from `sameuser` to `samerole`; re-run it on servers that already have PostgreSQL.
+- Databases created before alpha.19 keep their hashed name and login. The login
+  now appears as a user with ALL PRIVILEGES on its database.
+- Import, export, off-site backups (`--user`) and the WordPress and Easy Web
+  installers now take a database user and that user's password.
 
 ## 0.1.0-alpha.18 — interface redesign
 

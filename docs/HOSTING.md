@@ -48,9 +48,21 @@ sudo bash installer/enable-databases.sh postgresql
 sudo bash installer/enable-site-tls.sh
 ```
 
-Use **Databases** to create a database and its login. Store the generated
-password when it is shown. MariaDB uses the local socket, and PostgreSQL
-accepts its database’s login on loopback. Database import uses authenticated
+Use **Databases** as in a familiar hosting panel. Databases and database users
+are separate and both start with the account name, for example `dax_shop` and
+`dax_admin`. Create a database, create a user, then use **Add user to database**
+to give the user ALL PRIVILEGES or chosen MariaDB privileges. A user can belong
+to several databases. Change passwords, rename or delete users and databases
+from the same page; deleting a database keeps its users. **Database Wizard**
+does the three steps in order. Store a generated password when it is shown.
+
+MariaDB uses the local socket (host `localhost`). PostgreSQL accepts assigned
+users on loopback (`127.0.0.1`, port 5432); objects that any assigned user
+creates belong to the database's owner role, so every assigned user can use
+them. On a server that enabled PostgreSQL before alpha.19, run
+`sudo bash installer/enable-databases.sh postgresql` again once to allow
+several users per database. Databases created before alpha.19 keep their
+original name and login, which is listed as a user with ALL PRIVILEGES. Database import uses authenticated
 customer credentials and accepts an SQL file for MariaDB or a custom
 `.pgdump` file for PostgreSQL up to 1 MiB. Imports can modify existing data.
 Export and download a copy first. PostgreSQL imports use a transaction.

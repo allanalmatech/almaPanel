@@ -8,6 +8,19 @@ engine=${1:-}
 [[ $engine == mariadb || $engine == postgresql ]] || { echo 'Usage: enable-databases.sh mariadb|postgresql'; exit 2; }
 [[ -d /etc/almapanel ]] || { echo 'Install almaPanel first.' >&2; exit 1; }
 if [[ -e /etc/almapanel/database-engines ]] && awk -v engine="$engine" '$0==engine { found=1 } END { exit !found }' /etc/almapanel/database-engines; then
+ if [[ $engine == postgresql ]]; then
+  # alpha.19: several users per database. Members of a database's owner role
+  # (samerole) may connect, instead of only the same-named login (sameuser).
+  for hba in /etc/postgresql/16/main/pg_hba.conf /var/lib/pgsql/data/pg_hba.conf; do
+   [[ -f $hba ]] || continue
+   if grep -Eq '^(local|host) sameuser \+almapanel_tenants ' "$hba"; then
+    cp -p -- "$hba" "$hba.before-alpha19"
+    sed -i -E 's/^(local|host) sameuser (\+almapanel_tenants )/\1 samerole \2/' "$hba"
+    runuser -u postgres -- psql -X -w -v ON_ERROR_STOP=1 -h /var/run/postgresql -d postgres -tAc 'SELECT pg_reload_conf();' >/dev/null
+    echo 'PostgreSQL now allows several users per database.'
+   fi
+  done
+ fi
  echo "$engine is already configured."
  exit 0
 fi
@@ -79,11 +92,11 @@ else
  cat > "$hba" <<'HBA'
 # almaPanel local database ownership isolation
 local all postgres peer
-local sameuser +almapanel_tenants scram-sha-256
+local samerole +almapanel_tenants scram-sha-256
 local all +almapanel_tenants reject
-host sameuser +almapanel_tenants 127.0.0.1/32 scram-sha-256
+host samerole +almapanel_tenants 127.0.0.1/32 scram-sha-256
 host all +almapanel_tenants 127.0.0.1/32 reject
-host sameuser +almapanel_tenants ::1/128 scram-sha-256
+host samerole +almapanel_tenants ::1/128 scram-sha-256
 host all +almapanel_tenants ::1/128 reject
 HBA
  printf "\nlisten_addresses = 'localhost'\nunix_socket_directories = '/var/run/postgresql'\npassword_encryption = 'scram-sha-256'\nmax_connections = 40\nshared_buffers = '64MB'\n" >> "$pgconfig"

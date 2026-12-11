@@ -378,6 +378,7 @@ def parse_args(argv=None):
         command.add_argument('account')
         command.add_argument('label')
     enroll.add_argument('--password-stdin', action='store_true')
+    enroll.add_argument('--user', help='Database user with access (default: the login of a pre-alpha.19 database)')
     commands.add_parser('database-list', help='Show databases in a snapshot.').add_argument('snapshot_id')
     sql = commands.add_parser('restore-db', help='Stage a dump, optionally importing into a separate empty database.')
     sql.add_argument('snapshot_id')
@@ -385,6 +386,7 @@ def parse_args(argv=None):
     sql.add_argument('label')
     sql.add_argument('--import-to', metavar='LABEL')
     sql.add_argument('--password-stdin', action='store_true')
+    sql.add_argument('--user', help='Database user for --import-to (default: the login of a pre-alpha.19 database)')
     commands.add_parser('dns-list', help='Show the managed DNS zones in a snapshot.').add_argument('snapshot_id')
     zone = commands.add_parser('restore-dns', help='Stage managed DNS records for import in Zone Editor.')
     zone.add_argument('snapshot_id')
@@ -430,7 +432,7 @@ def perform(args, state):
     if args.command in ('snapshot', 'restore', 'restore-db', 'database-include'):
         inventory = json.loads(REGISTRY.read_text()) if REGISTRY.is_file() else {}
     if args.command == 'database-include':
-        database = offsite_database.managed_database(inventory, args.account, args.label)
+        database = offsite_database.managed_database(inventory, args.account, args.label, username=args.user)
         password = offsite_database.login_password('Current database password: ', args.password_stdin)
         offsite_database.enroll(state, database, password)
         print(f'{args.account}/{args.label} will be included in new off-site backups.')
@@ -473,7 +475,8 @@ def perform(args, state):
         if args.import_to:
             if args.import_to == args.label:
                 raise ValueError('Use a different database label for recovery.')
-            destination = offsite_database.managed_database(inventory, args.account, args.import_to, active_only=True)
+            destination = offsite_database.managed_database(inventory, args.account, args.import_to, active_only=True,
+                                                            username=args.user)
         archive, engine = restore_database(settings, state, args.snapshot_id, args.account, args.label)
         print(f'Restored {engine} dump to {archive}', flush=True)
         if destination:

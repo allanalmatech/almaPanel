@@ -65,7 +65,8 @@ def install_release(root, request, *, name, version, wrapper, fetch, max_bytes=L
     if not destination:
         raise ValueError(f'Choose a new {name} folder.')
     db = request['database']
-    if not re.fullmatch(r'ap[a-f0-9]{24}', db):
+    db_user = request.get('db_user') or db
+    if not re.fullmatch(r'[a-z0-9_]{1,63}', db) or not re.fullmatch(r'[a-z0-9_]{1,63}', db_user):
         raise ValueError(f'Invalid {name} database name.')
     url = request['url']
     if not re.fullmatch(r'https://[a-z0-9.-]+', url):
@@ -91,7 +92,7 @@ def install_release(root, request, *, name, version, wrapper, fetch, max_bytes=L
             fd = os.open('wp-config.php', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                          0o600, dir_fd=stage)
             with os.fdopen(fd, 'w') as config:
-                values = {'DB_NAME': db, 'DB_USER': db, 'DB_PASSWORD': request['db_password'], 'DB_HOST': 'localhost',
+                values = {'DB_NAME': db, 'DB_USER': db_user, 'DB_PASSWORD': request['db_password'], 'DB_HOST': 'localhost',
                           'DB_CHARSET': 'utf8mb4', 'DB_COLLATE': '', 'WP_HOME': url, 'WP_SITEURL': url}
                 config.write('<?php\n')
                 for key, value in values.items():

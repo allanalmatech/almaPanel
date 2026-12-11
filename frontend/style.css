@@ -419,3 +419,19 @@ td,th{border-color:var(--line)}
 
 @media(max-width:1150px){.body-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){header{padding:0 12px;height:56px}.context{padding:14px 14px 0}.body-grid{padding:8px 14px 24px}.intro h1{font-size:34px}}
+
+/* Databases: account-prefixed names, privilege checklists and the wizard */
+.input-prefix{display:flex;align-items:stretch;margin-top:6px}
+.input-prefix code{display:flex;align-items:center;padding:0 10px;border:1px solid var(--line);border-right:0;border-radius:var(--r-md) 0 0 var(--r-md);background:var(--sunken);color:var(--muted);font-size:13px}
+.input-prefix input{border-radius:0 var(--r-md) var(--r-md) 0;margin:0;flex:1;min-width:0}
+.privilege-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 16px;margin:12px 0 16px;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg)}
+.privilege-grid .file-check{font-weight:400;font-size:13px}
+.privileged{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 0}
+.privileged small{color:var(--muted);flex-basis:100%;order:3}
+.privileged button{padding:3px 10px;font-size:12px}
+.wizard-steps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0 0 18px;counter-reset:step}
+.wizard-steps li{counter-increment:step;padding:6px 14px;border-radius:999px;background:var(--sunken);color:var(--muted);font-size:13px}
+.wizard-steps li::before{content:counter(step) ". "}
+.wizard-steps li[aria-current=step]{background:var(--blue);color:var(--on-accent);font-weight:550}
+.wizard-steps li.done{background:var(--pale);color:var(--blue)}
+.toolbar progress{width:120px}

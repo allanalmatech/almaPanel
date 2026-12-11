@@ -236,66 +236,235 @@ async function trashView(epoch) {
     });
 }
 
+// Databases follow the familiar hosting-panel model: databases and users are separate,
+// both carry the account prefix, and users are added to databases with privileges.
+const DB_ALLOWED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~-';
+
+function generatePassword(length = 24) {
+    const values = crypto.getRandomValues(new Uint32Array(length));
+    return Array.from(values, value => DB_ALLOWED[value % DB_ALLOWED.length]).join('');
+}
+
+function passwordStrength(value) {
+    if (!value) return {score: 0, label: 'Leave empty to generate a password'};
+    if (value.length < 16 || /[^A-Za-z0-9_~-]/.test(value)) return {score: 0, label: 'Use 16–96 letters, numbers, _ ~ or -'};
+    const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[_~-]/].filter(pattern => pattern.test(value)).length;
+    const score = Math.min(100, value.length * 3 + classes * 10);
+    return {score, label: score >= 90 ? 'Very strong' : score >= 70 ? 'Strong' : 'Fair'};
+}
+
+function passwordFields(prefix) {
+    return `<div class="compact"><label>Password<input name="password" type="text" autocomplete="off" maxlength="96" id="${prefix}-password"></label>
+        <label>Password (again)<input name="password_again" type="text" autocomplete="off" maxlength="96"></label></div>
+        <div class="toolbar"><button type="button" class="subtle" id="${prefix}-generate">Password generator</button>
+        <progress max="100" value="0" id="${prefix}-strength" aria-label="Password strength"></progress><small id="${prefix}-strength-label">Leave empty to generate a password</small></div>`;
+}
+
+function bindPassword(prefix) {
+    const input = $(`#${prefix}-password`);
+    const again = input.form.elements.password_again;
+    const update = () => {
+        const result = passwordStrength(input.value);
+        $(`#${prefix}-strength`).value = result.score;
+        $(`#${prefix}-strength-label`).textContent = result.label;
+    };
+    input.oninput = update;
+    $(`#${prefix}-generate`).onclick = () => { input.value = again.value = generatePassword(); update(); };
+}
+
+function checkedPassword(fields) {
+    if (fields.password !== fields.password_again) throw Error('The passwords do not match.');
+    return fields.password;
+}
+
+function showSecret(container, title, rows, secret) {
+    container.hidden = false;
+    container.innerHTML = `<h2>${esc(title)}</h2>` + rows.map(([key, value]) => `<p><strong>${esc(key)}</strong> <code>${esc(value)}</code></p>`).join('') +
+        '<label>Password<input readonly id="database-secret" autocomplete="off"></label><p class="muted"><small>The password is shown once. Store it now.</small></p>' +
+        '<button id="database-done" class="subtle">Done</button>';
+    $('#database-secret').value = secret;
+    $('#database-done').onclick = route;
+}
+
+function privilegeEditor(data, user, item) {
+    const current = (item.users.find(entry => entry.user === user) || {}).privileges || [];
+    const all = current.includes('ALL PRIVILEGES');
+    const boxes = item.engine === 'mariadb' ? data.privileges.map(name =>
+        `<label class="file-check"><input type="checkbox" name="privilege" value="${esc(name)}"${all || current.includes(name) ? ' checked' : ''}> ${esc(name)}</label>`).join('') : '';
+    return `<section class="panel" id="privilege-panel"><h2>Manage user privileges</h2>
+        <p>User <code>${esc(user)}</code> · Database <code>${esc(item.database)}</code></p>
+        <form id="privilege-form"><label class="file-check"><input type="checkbox" name="all"${all || !current.length ? ' checked' : ''}${item.engine === 'postgresql' ? ' disabled' : ''}> <strong>ALL PRIVILEGES</strong></label>
+        ${item.engine === 'mariadb' ? `<div class="privilege-grid">${boxes}</div>` : '<p class="note">PostgreSQL users are added with ALL PRIVILEGES.</p>'}
+        <div class="toolbar"><button type="submit">Make changes</button><button type="button" class="subtle" id="privilege-cancel">Cancel</button></div></form></section>`;
+}
+
 async function databaseView(epoch) {
     const base = boundAccount();
     const path = base + 'databases';
     const data = await api(path);
     if (!activeView(epoch, base)) return;
-    const engines = data.engines.map(engine => `<option value="${esc(engine)}">${esc(engine)}</option>`).join('');
-    view('Databases', 'Each database has its own login. Use the displayed connection details in apps on this server.',
-        '<section class="panel">' +
-        (data.databases.length ? table(['Label', 'Engine', 'Database and user', 'Host', 'Actions'],
-            data.databases.map((item, index) => [esc(item.label), esc(item.engine),
-                `<code>${esc(item.database)}</code>`, esc(`${item.host}:${item.database_port}`),
-                `<button class="subtle" data-db-size="${index}">Size</button>
-                 <button class="subtle" data-db-reset="${index}">Reset password</button>
-                 <button class="subtle" data-db-transfer="${index}">Import / Export</button>
-                 <button class="subtle" data-db-drop="${index}">Delete</button>`])) : '<p>No databases yet.</p>') +
-        (engines ? `<form id="database-form"><h2>Create database</h2>
-          <label>Engine<select name="engine">${engines}</select></label>
-          ${field('label', 'Label', 'text', 'maxlength="24" pattern="[a-z][a-z0-9]{0,23}"')}
-          <p class="muted">${data.databases.length} of ${data.limit} databases. The password is generated when you create it.</p>
-          <button type="submit">Create database</button></form>`
-            : '<p>A server administrator needs to enable a database engine.</p>') +
-        '<div id="database-credential" role="status" hidden></div><div id="database-transfer"></div></section>');
-    const scope = $('#main');
-    function credential(item) {
-        const output = $('#database-credential');
-        output.hidden = false;
-        output.innerHTML = `<h2>Save these connection details</h2>
-            <p><strong>Database and user</strong> <code>${esc(item.database)}</code></p>
-            <p><strong>Host</strong> <code>${esc(`${item.host}:${item.database_port}`)}</code></p>
-            <label>Password<input readonly id="database-secret" autocomplete="off"></label>
-            <button id="database-done" class="subtle">Done</button>`;
-        $('#database-secret').value = item.password;
-        $('#database-done').onclick = route;
+    const multiple = data.engines.length > 1;
+    const engineSelect = multiple ? `<label>Engine<select name="engine">${data.engines.map(engine =>
+        `<option value="${esc(engine)}">${engine === 'mariadb' ? 'MariaDB' : 'PostgreSQL'}</option>`).join('')}</select></label>`
+        : `<input type="hidden" name="engine" value="${esc(data.engines[0] || '')}">`;
+    const prefix = `<span class="input-prefix"><code>${esc(data.prefix)}</code>`;
+    const dbOptions = data.databases.map(item => `<option value="${esc(item.label)}">${esc(item.database)}</option>`).join('');
+    const userOptions = data.users.map(item => `<option value="${esc(item.user)}">${esc(item.user)}${multiple ? ` (${item.engine})` : ''}</option>`).join('');
+    const engineName = engine => engine === 'mariadb' ? 'MariaDB' : 'PostgreSQL';
+    if (!data.engines.length) {
+        view('Databases', 'Create databases and database users, and choose which users can use each database.',
+            '<section class="panel"><p>No databases yet.</p><p>A server administrator needs to enable a database engine with <code>installer/enable-databases.sh</code>.</p></section>');
+        return;
     }
-    if (engines) form('#database-form', async fields => {
-        const result = await api(path, {action: 'create', ...fields});
-        if (activeView(epoch, base)) credential(result);
+    view('Databases', 'Create databases and database users, and choose which users can use each database.',
+        `<section class="panel"><form id="database-form"><h2>Create new database</h2>
+            <label>New database${prefix}<input name="label" required maxlength="40" pattern="[a-z0-9][a-z0-9_]{0,39}" autocomplete="off"></span></label>
+            ${engineSelect}<p class="muted">${data.databases.length} of ${data.limit} databases.</p>
+            <button type="submit">Create database</button></form>
+            <div id="database-credential" role="status" hidden></div></section>` +
+        (data.databases.some(item => item.engine === 'mariadb') ? `<section class="panel"><h2>Modify databases</h2>
+            <div class="compact"><form id="check-form"><label>Check database<select name="label">${data.databases.filter(item => item.engine === 'mariadb').map(item =>
+                `<option value="${esc(item.label)}">${esc(item.database)}</option>`).join('')}</select></label><button type="submit" class="subtle">Check database</button></form>
+            <form id="repair-form"><label>Repair database<select name="label">${data.databases.filter(item => item.engine === 'mariadb').map(item =>
+                `<option value="${esc(item.label)}">${esc(item.database)}</option>`).join('')}</select></label><button type="submit" class="subtle">Repair database</button></form></div>
+            <div id="maintenance-result"></div></section>` : '') +
+        `<section class="panel"><h2>Current databases</h2>` +
+        table(['Database', 'Engine', 'Size', 'Privileged users', 'Actions'], data.databases.map((item, index) => [
+            `<code>${esc(item.database)}</code>${item.legacy ? ' <span class="badge">Older database</span>' : ''}`, esc(engineName(item.engine)),
+            item.bytes == null ? '—' : esc(fileSize(item.bytes)),
+            item.users.length ? item.users.map(entry => `<div class="privileged"><code>${esc(entry.user)}</code>
+                <small>${esc(entry.privileges.join(', '))}</small>
+                <button class="subtle" data-edit-grant="${index}" data-user="${esc(entry.user)}">Privileges</button>
+                <button class="subtle" data-revoke="${index}" data-user="${esc(entry.user)}" aria-label="Remove ${esc(entry.user)} from ${esc(item.database)}">Remove</button></div>`).join('')
+                : '<small>No users yet</small>',
+            `<button class="subtle" data-db-rename="${index}">Rename</button>
+             <button class="subtle" data-db-transfer="${index}">Import / Export</button>
+             <button class="subtle" data-db-drop="${index}">Delete</button>`])) +
+        '<div id="database-transfer"></div></section>' +
+        `<section class="panel"><form id="user-form"><h2>Add new user</h2>
+            <label>Username${prefix}<input name="username" required maxlength="15" pattern="[a-z0-9][a-z0-9_]{0,14}" autocomplete="off"></span></label>
+            ${engineSelect}${passwordFields('new-user')}
+            <p class="muted">${data.users.length} of ${data.user_limit} users.</p><button type="submit">Create user</button></form>
+            <div id="user-credential" role="status" hidden></div></section>` +
+        (data.users.length && data.databases.length ? `<section class="panel"><form id="grant-form"><h2>Add user to database</h2>
+            <div class="compact"><label>User<select name="user">${userOptions}</select></label>
+            <label>Database<select name="label">${dbOptions}</select></label></div><button type="submit">Add</button></form></section>` : '') +
+        '<div id="privilege-slot"></div>' +
+        `<section class="panel"><h2>Current users</h2>` + table(['User', 'Engine', 'Databases', 'Actions'], data.users.map((item, index) => [
+            `<code>${esc(item.user)}</code>${item.legacy ? ' <span class="badge">Older login</span>' : ''}`, esc(engineName(item.engine)),
+            item.databases.length ? item.databases.map(slug => `<code>${esc((data.databases.find(db => db.label === slug) || {}).database || slug)}</code>`).join('<br>') : '—',
+            `<button class="subtle" data-user-password="${index}">Change password</button>
+             <button class="subtle" data-user-rename="${index}">Rename</button>
+             <button class="subtle" data-user-drop="${index}">Delete</button>`])) +
+        `<div id="user-action"></div><p class="note">Connect from apps on this server with host <code>localhost</code> for MariaDB or
+            <code>127.0.0.1</code> port 5432 for PostgreSQL, the database name and a user that has privileges on it.</p></section>`);
+    const scope = $('#main');
+    const send = async body => {
+        const result = await api(path, body);
+        notice(result.message);
+        if (activeView(epoch, base)) await route();
+        return result;
+    };
+    bindPassword('new-user');
+    form('#database-form', async fields => send({action: 'create', label: fields.label, engine: fields.engine}));
+    form('#user-form', async (fields, element) => {
+        const password = checkedPassword(fields);
+        const result = await api(path, {action: 'user_create', username: fields.username, engine: fields.engine, password});
+        element.reset();
+        notice(result.message);
+        showSecret($('#user-credential'), 'Save this user’s password', [['User', result.user]], result.password);
     });
-    actionHandler(scope, '[data-db-size]', async button => {
-        const label = data.databases[Number(button.dataset.dbSize)].label;
-        const usage = await api(path, {action: 'usage', label});
-        notice(`${label} uses ${(usage.bytes / 1024).toFixed(1)} KiB.`);
+    for (const kind of ['check', 'repair']) {
+        if (!$(`#${kind}-form`)) continue;
+        form(`#${kind}-form`, async fields => {
+            const result = await api(path, {action: kind, label: fields.label});
+            notice(result.message);
+            $('#maintenance-result').innerHTML = table(['Table', 'Result', 'Message'], result.results.map(row =>
+                [esc(row.table), esc(row.type), esc(row.message)]));
+        });
+    }
+    const openPrivileges = (user, label) => {
+        const item = data.databases.find(entry => entry.label === label);
+        const userItem = data.users.find(entry => entry.user === user);
+        if (!item || !userItem) return;
+        if (userItem.engine !== item.engine) throw Error('Choose a user and a database of the same engine.');
+        if (item.engine === 'postgresql' && !data.postgresql_shared && user !== item.database)
+            throw Error('Ask the server administrator to re-run installer/enable-databases.sh postgresql to allow several users per database.');
+        $('#privilege-slot').innerHTML = privilegeEditor(data, user, item);
+        const editor = $('#privilege-form');
+        const all = editor.elements.all;
+        const boxes = [...editor.querySelectorAll('[name=privilege]')];
+        all.onchange = () => boxes.forEach(box => { box.checked = all.checked; });
+        boxes.forEach(box => box.onchange = () => { all.checked = boxes.every(entry => entry.checked); });
+        $('#privilege-cancel').onclick = () => { $('#privilege-slot').innerHTML = ''; };
+        form('#privilege-form', async () => {
+            const chosen = boxes.filter(box => box.checked).map(box => box.value);
+            if (item.engine === 'mariadb' && !all.checked && !chosen.length) throw Error('Choose at least one privilege.');
+            await send({action: 'grant', label, user, privileges: all.checked || item.engine === 'postgresql' ? ['ALL PRIVILEGES'] : chosen});
+        });
+        $('#privilege-panel').scrollIntoView({block: 'nearest'});
+    };
+    if ($('#grant-form')) form('#grant-form', async fields => openPrivileges(fields.user, fields.label));
+    actionHandler(scope, '[data-edit-grant]', async button =>
+        openPrivileges(button.dataset.user, data.databases[Number(button.dataset.editGrant)].label));
+    actionHandler(scope, '[data-revoke]', async button => {
+        const item = data.databases[Number(button.dataset.revoke)];
+        if (!await confirmed(`Remove ${button.dataset.user} from ${item.database}? Apps using this user lose access.`)) return;
+        await send({action: 'revoke', label: item.label, user: button.dataset.user});
     });
-    actionHandler(scope, '[data-db-reset]', async button => {
-        const label = data.databases[Number(button.dataset.dbReset)].label;
-        if (!await confirmed(`Reset the password for ${label}? Apps must use the new password.`)) return;
-        const result = await api(path, {action: 'password', label});
-        if (activeView(epoch, base)) credential(result);
+    actionHandler(scope, '[data-db-rename]', async button => {
+        const item = data.databases[Number(button.dataset.dbRename)];
+        const next = prompt(`New name for ${item.database} (after ${data.prefix}). Apps must be updated to the new name.`, item.legacy ? '' : item.label);
+        if (!next || next === item.label) return;
+        await send({action: 'rename', label: item.label, new_label: next.trim()});
+    });
+    actionHandler(scope, '[data-db-drop]', async button => {
+        const item = data.databases[Number(button.dataset.dbDrop)];
+        const confirmation = prompt(`Type ${item.database} to delete the database and all its data permanently. Its users are kept.`);
+        if (confirmation !== item.database) return;
+        await send({action: 'delete', label: item.label, confirm: confirmation});
+    });
+    actionHandler(scope, '[data-user-password]', async button => {
+        const item = data.users[Number(button.dataset.userPassword)];
+        $('#user-action').innerHTML = `<form id="user-password-form"><h2>Change password for ${esc(item.user)}</h2>${passwordFields('change')}
+            <div class="toolbar"><button type="submit">Change password</button><button type="button" class="subtle" id="change-cancel">Cancel</button></div></form>
+            <div id="change-credential" hidden></div>`;
+        bindPassword('change');
+        $('#change-cancel').onclick = () => { $('#user-action').innerHTML = ''; };
+        form('#user-password-form', async fields => {
+            const result = await api(path, {action: 'user_password', user: item.user, password: checkedPassword(fields)});
+            notice(result.message);
+            $('#user-password-form').remove();
+            showSecret($('#change-credential'), 'Save the new password', [['User', item.user]], result.password);
+        });
+        $('#change-password').focus();
+    });
+    actionHandler(scope, '[data-user-rename]', async button => {
+        const item = data.users[Number(button.dataset.userRename)];
+        const current = item.user.startsWith(data.prefix) ? item.user.slice(data.prefix.length) : '';
+        const next = prompt(`New name for ${item.user} (after ${data.prefix}). Apps must use the new name.`, current);
+        if (!next || next === current) return;
+        await send({action: 'user_rename', user: item.user, new_username: next.trim()});
+    });
+    actionHandler(scope, '[data-user-drop]', async button => {
+        const item = data.users[Number(button.dataset.userDrop)];
+        const confirmation = prompt(`Type ${item.user} to delete this database user. Apps using it lose access.`);
+        if (confirmation !== item.user) return;
+        await send({action: 'user_delete', user: item.user, confirm: confirmation});
     });
     actionHandler(scope, '[data-db-transfer]', async button => {
         const item = data.databases[Number(button.dataset.dbTransfer)];
         const container = $('#database-transfer');
         const extension = item.engine === 'mariadb' ? '.sql' : '.pgdump';
-        container.innerHTML = `<h2>Transfer ${esc(item.label)}</h2><form id="sql-transfer">
-            ${field('password', 'Database password', 'password', 'autocomplete="off"')}
+        if (!item.users.length) throw Error('Add a user to this database first.');
+        container.innerHTML = `<h2>Transfer ${esc(item.database)}</h2><form id="sql-transfer">
+            <label>Database user<select name="username">${item.users.map(entry => `<option>${esc(entry.user)}</option>`).join('')}</select></label>
+            ${field('password', 'That user’s password', 'password', 'autocomplete="off"')}
             <label>Import file (up to 1 MiB)<input type="file" name="dump" accept="${extension}"></label>
             <button type="submit">Download export</button><button type="button" id="sql-import" class="subtle">Import into database</button></form>`;
         const editor = $('#sql-transfer');
         form('#sql-transfer', async fields => {
-            const result = await api(path, {action: 'export', label: item.label, password: fields.password});
+            const result = await api(path, {action: 'export', label: item.label, username: fields.username, password: fields.password});
             editor.elements.password.value = '';
             const chunks = [];
             let offset = 0;
@@ -310,7 +479,7 @@ async function databaseView(epoch) {
                     if (chunk.done) break;
                     if (!bytes.length || offset > 64 * 1024 * 1024) throw Error('Export exceeded the download limit.');
                 }
-                downloadBlob(new Blob(chunks), item.label + extension);
+                downloadBlob(new Blob(chunks), item.database + extension);
             } finally {
                 await api(path, {action: 'export_delete', file: result.file});
             }
@@ -318,23 +487,89 @@ async function databaseView(epoch) {
         actionHandler(container, '#sql-import', async () => {
             const file = editor.elements.dump.files[0];
             if (!file || file.size > 1048576) throw Error('Choose a dump of up to 1 MiB.');
-            const confirm = prompt(`Import statements into ${item.label}. Type the label to confirm.`);
-            if (confirm !== item.label) return;
+            const confirm = prompt(`Import statements into ${item.database}. Type the database name to confirm.`);
+            if (confirm !== item.database) return;
             const password = editor.elements.password.value;
-            if (!password) throw Error('Supply the database password.');
+            if (!password) throw Error('Supply the user’s password.');
             editor.elements.password.value = '';
             const content = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
-            notice((await api(path, {action: 'import', label: item.label, password, confirm, content})).message);
+            notice((await api(path, {action: 'import', label: item.label, username: editor.elements.username.value,
+                password, confirm: item.label, content})).message);
         });
         editor.elements.password.focus();
     });
-    actionHandler(scope, '[data-db-drop]', async button => {
-        const label = data.databases[Number(button.dataset.dbDrop)].label;
-        const confirmation = prompt(`Type ${label} to delete its database and login permanently.`);
-        if (confirmation !== label) return;
-        notice((await api(path, {action: 'delete', label, confirm: confirmation})).message);
-        if (activeView(epoch, base)) await route();
-    });
+}
+
+// Database Wizard: create a database, create a user, choose privileges, done.
+async function databaseWizardView(epoch) {
+    const base = boundAccount();
+    const path = base + 'databases';
+    const data = await api(path);
+    if (!activeView(epoch, base)) return;
+    const title = 'Database Wizard', description = 'Create a database, a user for it, and the user’s privileges in three steps.';
+    if (!data.engines.length) {
+        view(title, description, '<section class="panel"><p>A server administrator needs to enable a database engine with <code>installer/enable-databases.sh</code>.</p></section>');
+        return;
+    }
+    const state = {};
+    const prefix = `<span class="input-prefix"><code>${esc(data.prefix)}</code>`;
+    const steps = ['Create a database', 'Create a database user', 'Add user to the database', 'Done'];
+    const frame = (step, body) => view(title, description, `<ol class="wizard-steps">${steps.map((name, index) =>
+        `<li${index === step ? ' aria-current="step"' : ''}${index < step ? ' class="done"' : ''}>${esc(name)}</li>`).join('')}</ol>
+        <section class="panel">${body}</section>`);
+    const stepOne = () => {
+        frame(0, `<form id="wizard-db"><h2>Step 1: Create a database</h2>
+            <label>New database${prefix}<input name="label" required maxlength="40" pattern="[a-z0-9][a-z0-9_]{0,39}" autocomplete="off"></span></label>
+            ${data.engines.length > 1 ? `<label>Engine<select name="engine">${data.engines.map(engine =>
+                `<option value="${esc(engine)}">${engine === 'mariadb' ? 'MariaDB' : 'PostgreSQL'}</option>`).join('')}</select></label>`
+                : `<input type="hidden" name="engine" value="${esc(data.engines[0])}">`}
+            <button type="submit">Next step</button></form>`);
+        form('#wizard-db', async fields => {
+            const result = await api(path, {action: 'create', label: fields.label, engine: fields.engine});
+            Object.assign(state, {label: fields.label, engine: fields.engine, database: result.database});
+            stepTwo();
+        });
+    };
+    const stepTwo = () => {
+        frame(1, `<form id="wizard-user"><h2>Step 2: Create a database user</h2><p>Database <code>${esc(state.database)}</code> was created.</p>
+            <label>Username${prefix}<input name="username" required maxlength="15" pattern="[a-z0-9][a-z0-9_]{0,14}" autocomplete="off"></span></label>
+            ${passwordFields('wizard')}<button type="submit">Create user</button></form>`);
+        bindPassword('wizard');
+        form('#wizard-user', async fields => {
+            const result = await api(path, {action: 'user_create', username: fields.username, engine: state.engine, password: checkedPassword(fields)});
+            Object.assign(state, {user: result.user, password: result.password});
+            stepThree();
+        });
+    };
+    const stepThree = () => {
+        const fresh = {...data, users: [{user: state.user, engine: state.engine, databases: []}]};
+        frame(2, `<h2>Step 3: Add user to the database</h2>` + privilegeEditor(fresh, state.user,
+            {database: state.database, engine: state.engine, users: []}).replace('Manage user privileges', 'Privileges'));
+        const editor = $('#privilege-form');
+        const all = editor.elements.all;
+        const boxes = [...editor.querySelectorAll('[name=privilege]')];
+        all.onchange = () => boxes.forEach(box => { box.checked = all.checked; });
+        boxes.forEach(box => box.onchange = () => { all.checked = boxes.every(entry => entry.checked); });
+        $('#privilege-cancel').textContent = 'Skip for now';
+        $('#privilege-cancel').onclick = finish;
+        form('#privilege-form', async () => {
+            const chosen = boxes.filter(box => box.checked).map(box => box.value);
+            if (state.engine === 'mariadb' && !all.checked && !chosen.length) throw Error('Choose at least one privilege.');
+            await api(path, {action: 'grant', label: state.label, user: state.user,
+                privileges: all.checked || state.engine === 'postgresql' ? ['ALL PRIVILEGES'] : chosen});
+            finish();
+        });
+    };
+    const finish = () => {
+        frame(3, `<h2>Step 4: Complete</h2><p>Use these details in your application.</p>
+            <p><strong>Database</strong> <code>${esc(state.database)}</code></p><p><strong>User</strong> <code>${esc(state.user)}</code></p>
+            <p><strong>Host</strong> <code>${state.engine === 'mariadb' ? 'localhost' : '127.0.0.1:5432'}</code></p>
+            <label>Password<input readonly id="wizard-secret" autocomplete="off"></label><p class="muted"><small>The password is shown once. Store it now.</small></p>
+            <div class="toolbar"><a class="button-link" href="#databases">Go to Databases</a><button class="subtle" id="wizard-again">Create another database</button></div>`);
+        $('#wizard-secret').value = state.password;
+        $('#wizard-again').onclick = () => { for (const key of Object.keys(state)) delete state[key]; stepOne(); };
+    };
+    stepOne();
 }
 
 async function domainsView(epoch) {
@@ -610,18 +845,36 @@ async function metricsView(epoch) {
     };
 }
 
+function databaseLoginFields(sql) {
+    return `<label>Database<select name="label">${sql.map(item => `<option value="${esc(item.label)}">${esc(item.database)}</option>`).join('')}</select></label>
+            <label>Database user<select name="db_user"></select></label>
+            ${field('db_password', 'Database user password', 'password', 'autocomplete="off"')}`;
+}
+
+function bindDatabaseLogin(selector, sql) {
+    const element = $(selector);
+    const fill = () => {
+        const item = sql.find(entry => entry.label === element.elements.label.value) || sql[0];
+        element.elements.db_user.innerHTML = item.users.filter(entry => entry.privileges.includes('ALL PRIVILEGES'))
+            .map(entry => `<option>${esc(entry.user)}</option>`).join('');
+    };
+    element.elements.label.onchange = fill;
+    fill();
+}
+
 async function wordpressView(epoch) {
     const base = boundAccount();
     const [domains, databases] = await Promise.all([api(base + 'tls'), api(base + 'databases')]);
     if (!activeView(epoch, base)) return;
     const sites = domains.sites.filter(site => (!site.kind || site.kind === 'site') &&
         ['active', 'expiring'].includes(site.certificate.state));
-    const sql = databases.databases.filter(item => item.engine === 'mariadb');
+    // An installer needs an empty MariaDB database and a user with ALL PRIVILEGES on it.
+    const sql = databases.databases.filter(item => item.engine === 'mariadb' &&
+        item.users.some(entry => entry.privileges.includes('ALL PRIVILEGES')));
     view('WordPress', 'Install WordPress into a new folder using an empty MariaDB database and an HTTPS domain.',
         '<section class="panel">' + (sites.length && sql.length ? `<form id="wordpress-form">
             <label>Website<select name="domain">${sites.map(site => `<option>${esc(site.name)}</option>`).join('')}</select></label>
-            <label>Database<select name="label">${sql.map(item => `<option>${esc(item.label)}</option>`).join('')}</select></label>
-            ${field('db_password', 'Database password', 'password', 'autocomplete="off"')}
+            ${databaseLoginFields(sql)}
             ${field('destination', 'New folder under public_html', 'text', 'placeholder="wordpress"')}
             ${field('title', 'Site title', 'text', 'maxlength="120"')}
             ${field('username', 'WordPress administrator username', 'text', 'maxlength="40"')}
@@ -629,7 +882,8 @@ async function wordpressView(epoch) {
             ${field('password', 'WordPress administrator password', 'password', 'autocomplete="new-password" minlength="16" maxlength="128"')}
             <label><input type="checkbox" required>Switch the domain to the new WordPress folder after installation.</label>
             <button type="submit">Install WordPress</button></form><p id="wordpress-result" role="status"></p>`
-            : '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database under <a href="#databases">Databases</a> to install WordPress.</p>') + '</section>');
+            : '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database with a user that has ALL PRIVILEGES under <a href="#databases">Databases</a> to install WordPress.</p>') + '</section>');
+    if ($('#wordpress-form')) bindDatabaseLogin('#wordpress-form', sql);
     if ($('#wordpress-form')) form('#wordpress-form', async fields => {
         const result = await api(base + 'wordpress', fields);
         if (!activeView(epoch, base)) return;
@@ -650,11 +904,12 @@ async function appInstallerView(epoch) {
     if (!activeView(epoch, base)) return;
     const sites = domains.sites.filter(site => (!site.kind || site.kind === 'site') &&
         ['active', 'expiring'].includes(site.certificate.state));
-    const sql = databases.databases.filter(item => item.engine === 'mariadb');
+    // An installer needs an empty MariaDB database and a user with ALL PRIVILEGES on it.
+    const sql = databases.databases.filter(item => item.engine === 'mariadb' &&
+        item.users.some(entry => entry.privileges.includes('ALL PRIVILEGES')));
     const automaticForm = (id, name, folder) => sites.length && sql.length ? `<form id="${id}-form">
         <label>Website<select name="domain">${sites.map(site => `<option>${esc(site.name)}</option>`).join('')}</select></label>
-        <label>Database<select name="label">${sql.map(item => `<option>${esc(item.label)}</option>`).join('')}</select></label>
-        ${field('db_password', 'Database password', 'password', 'autocomplete="off"')}
+        ${databaseLoginFields(sql)}
         ${field('destination', 'New folder under public_html', 'text', `placeholder="${folder}"`)}
         ${field('title', 'Site title', 'text', 'maxlength="120"')}
         ${field('username', `${name} administrator username`, 'text', 'maxlength="40"')}
@@ -662,13 +917,14 @@ async function appInstallerView(epoch) {
         ${field('password', `${name} administrator password`, 'password', 'autocomplete="new-password" minlength="16" maxlength="128"')}
         <label><input type="checkbox" required>Switch the domain to the new ${name} folder after installation.</label>
         <button type="submit">Install ${name}</button></form><p id="${id}-result" role="status"></p>` :
-        '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database under <a href="#databases">Databases</a> first.</p>';
+        '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database with a user that has ALL PRIVILEGES under <a href="#databases">Databases</a> first.</p>';
     view('App Installer', 'Install checksum-verified applications from reviewed sources.',
         `<section class="panel"><h2>WordPress 7.1.4</h2><p>Automatic installation from the checksum-pinned GPL release at wordpress.org.</p>${automaticForm('wordpress-app', 'WordPress', 'wordpress')}</section>
         <section class="panel"><h2>Easy Web 1.0.0</h2><p>Automatic installation of Alma Technology's GPL publishing platform based on WordPress 7.2.</p>${automaticForm('easy-web', 'Easy Web', 'easy-web')}</section>
         <section class="panel"><h2>ClassicPress 2.8.0</h2><p>Automatic installation of the free GPL business CMS from its immutable official release.</p>${automaticForm('classicpress', 'ClassicPress', 'classicpress')}</section>`);
     const bindInstaller = (id, endpoint, label) => {
         if (!$(`#${id}-form`)) return;
+        bindDatabaseLogin(`#${id}-form`, sql);
         form(`#${id}-form`, async fields => {
             const result = await api(base + endpoint, fields);
             if (!activeView(epoch, base)) return;

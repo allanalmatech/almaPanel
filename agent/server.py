@@ -446,8 +446,9 @@ def install_wordpress(account, data, args, application='wordpress'):
     item = meta.get('databases', {}).get(slug)
     if not item or item['engine'] != 'mariadb':
         raise ValueError('Select a MariaDB database owned by this account.')
-    db = databases.identifier(account, slug)
-    if databases.mariadb(run, f"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='{db}';").strip() != '0':
+    login = databases.credentials(account, meta, slug, args.get('db_user'), require_all=True)
+    db = login['database']
+    if databases.mariadb(run, f"SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA='{databases.checked(db)}';").strip() != '0':
         raise ValueError(f'{product} needs an empty, dedicated database.')
     password = args.get('db_password')
     if not password:
@@ -470,7 +471,7 @@ def install_wordpress(account, data, args, application='wordpress'):
     home = BASE / account / 'public_html'
     tenant_files(account, tenant, home, {
         'action': action, 'destination': root,
-        'database': db, 'db_password': password, 'url': 'https://' + host,
+        'database': db, 'db_user': login['username'], 'db_password': password, 'url': 'https://' + host,
         'admin': {'title': title, 'username': username, 'email': email, 'password': secret},
     })
     before = deepcopy(meta)
@@ -593,9 +594,7 @@ def dispatch(operation,args):
                 'path': args.get('file'), 'offset': args.get('offset'), 'revision': args.get('revision'),
             })
         slug = databases.label(args.get('label'))
-        item = data[account].get('databases', {}).get(slug)
-        if not item:
-            raise ValueError('Database does not belong to this account.')
+        login = databases.credentials(account, data[account], slug, args.get('username'))
         password = args.get('password')
         if not password:
             raise ValueError('Supply the current database password.')
@@ -604,7 +603,7 @@ def dispatch(operation,args):
             raise ValueError('Confirm which database should receive the import.')
         return tenant_files(account, tenant, home, {
             'action': 'sql_export' if operation == 'database.export' else 'sql_import',
-            'engine': item['engine'], 'database': databases.identifier(account, slug),
+            'engine': login['engine'], 'database': login['database'], 'username': login['username'],
             'password': password, 'content': args.get('content', ''),
         })
     if operation.startswith('database.'):

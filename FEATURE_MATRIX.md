@@ -46,11 +46,11 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Hidden files toggle | Files | Implemented locally | Server-side listing and search visibility options | Linux and Chromium | Ubuntu 24.04 / AL2023 | Reserved staging files are always hidden |
 | Drag and drop upload | Files | Implemented locally | Private chunking, retries, progress, cancel and atomic publish | Chromium input/drop and 256 MiB Linux CLI checksum test | Ubuntu 24.04 / AL2023 | 256 MiB per file and 50 files in a picker batch |
 | phpMyAdmin | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| MySQL Databases | Databases | Partial | Local MariaDB database + dedicated login | Real MariaDB local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; MySQL server adapter and remote access remain open |
-| MySQL Database Wizard | Databases | Partial | One form creates a database + login | Local adapter tests | Ubuntu 24.04 / AL2023 | Extra users and granular grants remain open |
+| MySQL Databases | Databases | Implemented locally | Prefixed databases and users, ALL or chosen privileges, rename, check and repair | Real MariaDB local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; MySQL server adapter and remote access remain open |
+| MySQL Database Wizard | Databases | Implemented locally | Three steps: database, user, privileges | Real MariaDB and browser tests | Ubuntu 24.04 / AL2023 | Live VM acceptance pending |
 | Remote MySQL | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| PostgreSQL Databases | Databases | Partial | Local database + dedicated login | Real PostgreSQL local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; VM service setup pending |
-| PostgreSQL Database Wizard | Databases | Partial | One form creates database + login | Local adapter tests | Ubuntu 24.04 / AL2023 | Extra users and granular grants remain open |
+| PostgreSQL Databases | Databases | Implemented locally | Databases with owner roles, several users per database (samerole) | Real PostgreSQL local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; VM service setup pending |
+| PostgreSQL Database Wizard | Databases | Implemented locally | Three steps: database, user, ALL PRIVILEGES | Real PostgreSQL and browser tests | Ubuntu 24.04 / AL2023 | Live VM acceptance pending |
 | PostgreSQL administration UI | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Database backup and restore | Databases | Partial | Manual imports and encrypted off-site backups of enrolled MariaDB and PostgreSQL databases | Real local database and restic recovery | Ubuntu 24.04 / AL2023 | 128 MiB per off-site dump, MariaDB InnoDB tables only; live timer and remote restore pending |
 | Database import/export | Databases | Partial | MariaDB SQL and PostgreSQL custom archives | Local adapter validation | Ubuntu 24.04 / AL2023 | Live VM acceptance pending |

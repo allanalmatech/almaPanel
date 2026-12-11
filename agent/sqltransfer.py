@@ -2,6 +2,7 @@
 """SQL backup and import run with the database's tenant login and Linux UID."""
 import base64
 import os
+import re
 import resource
 import subprocess
 
@@ -17,12 +18,13 @@ PG_RESTORE = '/usr/bin/pg_restore'
 PSQL = '/usr/bin/psql'
 
 
-def connection_options(engine, name, password):
+def connection_options(engine, name, password, username=None):
+    username = username or name
     if engine == 'mariadb':
-        return ['--no-defaults', '--protocol=socket', '--user=' + name,
+        return ['--no-defaults', '--protocol=socket', '--user=' + username,
                 '--default-character-set=utf8mb4'], {'MYSQL_PWD': password}
     if engine == 'postgresql':
-        return ['--host=127.0.0.1', '--no-password', '--username=' + name, '--dbname=' + name], {
+        return ['--host=127.0.0.1', '--no-password', '--username=' + username, '--dbname=' + name], {
             'PGPASSWORD': password, 'PGCONNECT_TIMEOUT': '8', 'PGSSLMODE': 'prefer',
         }
     raise ValueError('Unknown SQL engine.')
@@ -55,7 +57,11 @@ def transfer(root, private, request):
     limit = files.MAX_BYTES
     soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
     resource.setrlimit(resource.RLIMIT_FSIZE, (min(soft, limit) if soft >= 0 else limit, hard))
-    options, env = connection_options(engine, name, password)
+    username = request.get('username') or name
+    for value in (name, username):
+        if not isinstance(value, str) or not re.fullmatch(r'[a-z0-9_]{1,63}', value):
+            raise ValueError('Invalid database or user name.')
+    options, env = connection_options(engine, name, password, username)
     exporter, importer, suffix = transfer_commands(engine, name, options)
     if operation == 'sql_export':
         with files.folder(private, ['sql']) as storage:

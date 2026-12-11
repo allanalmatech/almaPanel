@@ -117,15 +117,27 @@ def tls(db, user, account, method, body, ip):
     return result
 
 
+# Each database action receives only the fields it uses.
+DATABASE_FIELDS = {
+    'create': ('label', 'engine'), 'password': ('label', 'password'), 'delete': ('label', 'confirm'),
+    'usage': ('label',), 'rename': ('label', 'new_label'), 'check': ('label',), 'repair': ('label',),
+    'grant': ('label', 'user', 'privileges'), 'revoke': ('label', 'user'),
+    'import': ('label', 'username', 'password', 'confirm', 'content'), 'export': ('label', 'username', 'password'),
+    'download': ('file', 'offset', 'revision'), 'export_delete': ('file',),
+    'user_create': ('username', 'engine', 'password'), 'user_password': ('user', 'password'),
+    'user_rename': ('user', 'new_username'), 'user_delete': ('user', 'confirm'),
+}
+
+
 def databases(db, user, account, method, body, ip):
     if method == 'GET':
         return c.rpc('database.list', name=account['name'])
-    action = allowed(body, {'create', 'password', 'delete', 'usage', 'import', 'export', 'download', 'export_delete'})
-    result = c.rpc(f'database.{action}', name=account['name'], label=body.get('label'),
-                   engine=body.get('engine'), password=body.get('password'), confirm=body.get('confirm'),
-                   content=body.get('content'), file=body.get('file'), offset=body.get('offset'),
-                   revision=body.get('revision'))
-    if action not in ('usage', 'download'):
+    action = allowed(body, {'create', 'password', 'delete', 'usage', 'import', 'export', 'download', 'export_delete',
+                            'rename', 'check', 'repair', 'grant', 'revoke',
+                            'user_create', 'user_password', 'user_rename', 'user_delete'})
+    fields = {key: body.get(key) for key in DATABASE_FIELDS.get(action, ())}
+    result = c.rpc(f'database.{action}', name=account['name'], **fields)
+    if action not in ('usage', 'download', 'check'):
         c.audit(db, user['id'], f'database.{action}', account['id'], ip)
     return result
 
@@ -177,7 +189,7 @@ def wordpress(db, user, account, body, ip):
     host = c.domain(body.get('domain'))
     find_domain(db, account, host)
     require_domain_proof(db, user, account, host)
-    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password')
+    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
     values = {key: body.get(key) for key in keys}
     result = c.rpc('wordpress.install', name=account['name'], domain=host, **values)
     c.audit(db, user['id'], 'wordpress.install', host, ip)
@@ -188,7 +200,7 @@ def easy_web(db, user, account, body, ip):
     host = c.domain(body.get('domain'))
     find_domain(db, account, host)
     require_domain_proof(db, user, account, host)
-    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password')
+    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
     values = {key: body.get(key) for key in keys}
     result = c.rpc('easy_web.install', name=account['name'], domain=host, **values)
     c.audit(db, user['id'], 'easy_web.install', host, ip)
@@ -199,7 +211,7 @@ def classicpress(db, user, account, body, ip):
     host = c.domain(body.get('domain'))
     find_domain(db, account, host)
     require_domain_proof(db, user, account, host)
-    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password')
+    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
     values = {key: body.get(key) for key in keys}
     result = c.rpc('classicpress.install', name=account['name'], domain=host, **values)
     c.audit(db, user['id'], 'classicpress.install', host, ip)

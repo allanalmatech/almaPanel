@@ -583,3 +583,16 @@ The full list, phases and requirements are in docs/ROADMAP.md.
 - [ ] Review every tool screen in the dark theme.
 - [ ] Firefox, Safari and installed Amazon Linux acceptance.
 - [ ] Greeting header and stat cards on the dashboard, as in the design canvas.
+
+## Alpha.19 databases like a familiar hosting panel
+
+- [x] Separate databases and users with the account prefix; create, rename and delete both.
+- [x] Add users to databases with ALL PRIVILEGES or chosen MariaDB privileges; edit and remove.
+- [x] Change user passwords; check and repair MariaDB tables; Database Wizard.
+- [x] PostgreSQL owner roles and samerole rules; migration of pre-alpha.19 databases.
+- [x] Import, export, off-site backups and app installers take a database user.
+- [x] Real MariaDB and PostgreSQL integration test (`tests/integration/database_users.py`).
+- [ ] Run the integration test and re-run `enable-databases.sh postgresql` on the installed Amazon Linux server.
+- [ ] Remote Database Access (host-restricted grants and firewall rules).
+- [ ] Database Manager (phpMyAdmin-style web client).
+- [ ] Phase A email (DKIM, spam filters, greylisting, routing, importer): work in progress, not in alpha.19.

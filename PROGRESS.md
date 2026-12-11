@@ -424,3 +424,23 @@ added to the static allowlist in `backend/app.py`.
   requests cannot provide download URLs or commands.
 - Source is ready for the signed alpha.19 update build. Existing servers remain
   on alpha.18 until the release manifest is signed by the enrolled release key.
+
+## 2026-12-11 · 0.1.0-alpha.19 databases
+
+Databases were rebuilt to match a familiar hosting panel at the owner's request:
+separate databases and users with the account prefix, Add User To Database with
+ALL PRIVILEGES or chosen MariaDB privileges, editing and removing privileges,
+password changes, rename and delete for both, MariaDB check and repair, and a
+Database Wizard. Dax's Easy Web installer (pushed the same day) is included.
+
+- MariaDB GRANT targets escape `_` and `%`; a real test confirms a grant on
+  `account_shop` does not reach `accountxshop`.
+- PostgreSQL: each database has a NOLOGIN owner role; assigned users are members
+  and use `ALTER ROLE … IN DATABASE … SET role` so shared objects belong to the
+  owner. pg_hba moves from `sameuser` to `samerole`; `enable-databases.sh`
+  upgrades existing servers in place.
+- Pre-alpha.19 databases keep their hashed name; their login is recorded once as
+  a user with ALL PRIVILEGES.
+- `make check` 118 tests passed (8 skipped); `tests/integration/database_users.py`
+  passed against MariaDB 10.11 and PostgreSQL 16; the Chromium suite passed with a
+  new Databases and Database Wizard flow.
