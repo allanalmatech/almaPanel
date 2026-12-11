@@ -48,7 +48,7 @@ if [[ $ID == amzn ]]; then
  command -v gpg >/dev/null || dnf install -y gnupg2-minimal
  command -v xz >/dev/null || dnf install -y xz
 else
- DEBIAN_FRONTEND=noninteractive apt-get install -y php8.3-mbstring php8.3-xml gnupg xz-utils curl
+ DEBIAN_FRONTEND=noninteractive apt-get install -y php8.3-mbstring php8.3-xml gnupg gpgv xz-utils curl
 fi
 
 work=$(mktemp -d)
@@ -65,11 +65,21 @@ if [[ -n $EXPECTED && $actual != "$EXPECTED" ]]; then
  echo "The download hash $actual does not match the pinned hash $EXPECTED." >&2
  exit 1
 fi
+# gpgv checks the signature against the keyring file directly: no key import
+# and no gpg-agent, which the minimal gnupg on Amazon Linux does not ship.
 export GNUPGHOME="$work/gnupg"
 install -d -m 700 "$GNUPGHOME"
-gpg --batch --quiet --import "$work/phpmyadmin.keyring"
-gpg --batch --status-fd 1 --verify "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>/dev/null |
- grep -q '^\[GNUPG:\] VALIDSIG' || { echo 'The phpMyAdmin release signature did not verify.' >&2; exit 1; }
+keyring="$work/phpmyadmin.keyring"
+if grep -q -- '-----BEGIN PGP' "$keyring"; then
+ gpg --batch --quiet --yes --dearmor --output "$work/phpmyadmin.gpg" "$keyring" 2>/dev/null
+ keyring="$work/phpmyadmin.gpg"
+fi
+command -v gpgv >/dev/null || { echo 'gpgv is missing; install gnupg2-minimal (Amazon Linux) or gpgv (Ubuntu).' >&2; exit 1; }
+if ! gpgv --keyring "$keyring" --status-fd 1 "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>/dev/null |
+ grep -q '^\[GNUPG:\] VALIDSIG'; then
+ echo 'The phpMyAdmin release signature did not verify.' >&2
+ exit 1
+fi
 echo "Verified $NAME.tar.xz (SHA-256 $actual)."
 
 getent passwd almapanel-pma >/dev/null ||
