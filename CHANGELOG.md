@@ -80,6 +80,19 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.21 — phpMyAdmin sign-in fixes from the first server install
+
+- phpMyAdmin sign-in tokens are now group-readable. The agent runs with
+  `UMask=0077`, which left tokens at `0600`, so every sign-in said the link
+  had been used or had expired.
+- Reloading a used sign-in link continues an existing phpMyAdmin session
+  instead of showing an error; each token still works only once.
+- `enable-phpmyadmin.sh` works on Amazon Linux 2023: it keeps the
+  `curl-minimal` and `gnupg2-minimal` packages, no longer lets
+  `/etc/os-release` overwrite the phpMyAdmin version, verifies the release
+  signature without `gpg-agent` or `gpgv`, and prints gpg's output when
+  verification fails.
+
 ## 0.1.0-alpha.20 — databases like a familiar hosting panel, phpMyAdmin
 
 - Databases now work like a familiar hosting panel: databases and database

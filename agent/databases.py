@@ -402,6 +402,7 @@ def phpmyadmin_login(account, meta, run):
     fd = os.open(PMA_TOKENS / f'{token}.json', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o640)
     try:
         os.fchown(fd, 0, grp.getgrnam('almapanel-pma').gr_gid)
+        os.fchmod(fd, 0o640)  # the agent runs with UMask=0077; phpMyAdmin's group must read this
         os.write(fd, json.dumps({'user': user, 'password': password, 'expires': int(now) + PMA_TOKEN_SECONDS}).encode())
     finally:
         os.close(fd)

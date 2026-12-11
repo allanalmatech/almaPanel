@@ -2,6 +2,7 @@
 """phpMyAdmin single sign-on: the agent's token and the PHP sign-on script."""
 import http.client
 import json
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -27,6 +28,9 @@ class AgentToken(unittest.TestCase):
         self.enterContext(patch.object(sql.grp, 'getgrnam', return_value=type('G', (), {'gr_gid': 0})))
         self.enterContext(patch.object(sql.os, 'fchown'))
         self.statements = []
+        # The agent service runs with UMask=0077; tokens must still be group-readable.
+        previous = os.umask(0o077)
+        self.addCleanup(os.umask, previous)
 
     def run_sql(self, argv, input=None, timeout=None):
         self.statements.append(input)
