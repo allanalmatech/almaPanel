@@ -80,6 +80,12 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.23 — product wording
+
+- Easy Web is described as Alma Technology's publishing platform for
+  websites and blogs, without naming other products.
+- The About page no longer names other control panels.
+
 ## 0.1.0-alpha.22 — App Installer says what is missing
 
 - The App Installer shows one "Before you install" checklist instead of
