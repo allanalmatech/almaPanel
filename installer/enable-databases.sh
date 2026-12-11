@@ -9,12 +9,12 @@ engine=${1:-}
 [[ -d /etc/almapanel ]] || { echo 'Install almaPanel first.' >&2; exit 1; }
 if [[ -e /etc/almapanel/database-engines ]] && awk -v engine="$engine" '$0==engine { found=1 } END { exit !found }' /etc/almapanel/database-engines; then
  if [[ $engine == postgresql ]]; then
-  # alpha.19: several users per database. Members of a database's owner role
+  # alpha.20: several users per database. Members of a database's owner role
   # (samerole) may connect, instead of only the same-named login (sameuser).
   for hba in /etc/postgresql/16/main/pg_hba.conf /var/lib/pgsql/data/pg_hba.conf; do
    [[ -f $hba ]] || continue
    if grep -Eq '^(local|host) sameuser \+almapanel_tenants ' "$hba"; then
-    cp -p -- "$hba" "$hba.before-alpha19"
+    cp -p -- "$hba" "$hba.before-alpha20"
     sed -i -E 's/^(local|host) sameuser (\+almapanel_tenants )/\1 samerole \2/' "$hba"
     runuser -u postgres -- psql -X -w -v ON_ERROR_STOP=1 -h /var/run/postgresql -d postgres -tAc 'SELECT pg_reload_conf();' >/dev/null
     echo 'PostgreSQL now allows several users per database.'

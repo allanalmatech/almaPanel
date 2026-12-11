@@ -50,10 +50,10 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 
 | Tool | Status | What it needs |
 |---|---|---|
-| Databases (MariaDB and PostgreSQL) | Available (alpha.19) | Separate users, privileges, rename, check and repair |
-| Database Wizard | Available (alpha.19) | — |
+| Databases (MariaDB and PostgreSQL) | Available (alpha.20) | Separate users, privileges, rename, check and repair |
+| Database Wizard | Available (alpha.20) | — |
 | Remote Database Access | Planned (B) | Host-restricted grants and firewall rules |
-| phpMyAdmin | Available (alpha.19) | `installer/enable-phpmyadmin.sh`; single sign-on per account |
+| phpMyAdmin | Available (alpha.20) | `installer/enable-phpmyadmin.sh`; single sign-on per account |
 
 ## Domains
 

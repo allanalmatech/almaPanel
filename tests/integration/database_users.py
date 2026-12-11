@@ -51,7 +51,7 @@ class RealDatabaseUsers(unittest.TestCase):
         return sql.manage('database.' + operation, ACCOUNT, self.meta, args, run, self.persist)
 
     def test_mariadb_users_privileges_and_lifecycle(self):
-        # A database created the pre-alpha.19 way keeps its own login after migration.
+        # A database created the pre-alpha.20 way keeps its own login after migration.
         legacy = sql.identifier(ACCOUNT, 'old')
         legacy_password = sql.new_password(None)
         sql.mariadb(run, f"CREATE DATABASE `{legacy}`; CREATE USER '{legacy}'@'localhost' IDENTIFIED BY '{legacy_password}';"

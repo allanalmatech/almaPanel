@@ -161,7 +161,7 @@ def plan(state, inventory):
         if not isinstance(saved, dict):
             raise ValueError('Invalid database backup enrollment.')
         db = managed_database(inventory, saved.get('account'), saved.get('label'), username=saved.get('username'))
-        # Enrollments made before alpha.19 have no username; they used the database's own login.
+        # Enrollments made before alpha.20 have no username; they used the database's own login.
         expected = {**db, 'username': saved.get('username', db['username'])}
         if key != f'{db["account"]}/{db["label"]}' or any(expected[field] != saved.get(field, expected[field] if field == 'username' else None) for field in db):
             raise ValueError(f'Database enrollment changed for {key}. Enroll the current managed database.')

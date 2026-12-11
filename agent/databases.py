@@ -8,7 +8,7 @@ and a user is added to a database with ALL PRIVILEGES or chosen privileges.
 Every name and password is validated against a strict pattern before it is
 placed in SQL, so the statements below never carry tenant-controlled quoting.
 
-Databases created before alpha.19 used one hashed name for the database and its
+Databases created before alpha.20 used one hashed name for the database and its
 login. Those stay usable: normalize() records each old login as a user with ALL
 PRIVILEGES on its database, so existing applications keep working.
 """
@@ -66,7 +66,7 @@ def user_label(value):
 
 
 def identifier(account, slug):
-    """The hashed name of a database (and its login) created before alpha.19."""
+    """The hashed name of a database (and its login) created before alpha.20."""
     name(account)
     if not isinstance(slug, str) or not LEGACY_LABEL.fullmatch(slug):
         raise ValueError('Use 1–24 lowercase letters and digits, starting with a letter.')
@@ -411,7 +411,7 @@ def phpmyadmin_login(account, meta, run):
 # ---- Registry -------------------------------------------------------------------
 
 def normalize(account, meta):
-    """Record each pre-alpha.19 database login as a user with ALL PRIVILEGES on its database."""
+    """Record each pre-alpha.20 database login as a user with ALL PRIVILEGES on its database."""
     inventory = meta.setdefault('databases', {})
     users = meta.setdefault('database_users', {})
     changed = False
@@ -426,7 +426,7 @@ def normalize(account, meta):
 
 
 def owner_of(account, slug, item):
-    """PostgreSQL owner role: the database name (the old login for pre-alpha.19 databases)."""
+    """PostgreSQL owner role: the database name (the old login for pre-alpha.20 databases)."""
     return db_name(account, slug, item)
 
 
@@ -551,7 +551,7 @@ def manage(operation, account, meta, args, run, persist):
             results = maintain(engine, bare, operation.removeprefix('database.'), run)
             return {'results': results, 'message': f'{"Checked" if operation == "database.check" else "Repaired"} {len({row["table"] for row in results})} tables.'}
         if operation == 'database.password':
-            # Kept for older clients: change the password of a pre-alpha.19 database login.
+            # Kept for older clients: change the password of a pre-alpha.20 database login.
             if 'name' in item or bare not in users:
                 raise ValueError('Change passwords under Database users.')
             password = new_password(args.get('password'))
@@ -583,7 +583,7 @@ def manage(operation, account, meta, args, run, persist):
             if new_slug in inventory:
                 raise ValueError('This database name is already in use.')
             if 'name' not in item and engine == 'postgresql':
-                raise ValueError('PostgreSQL databases created before alpha.19 cannot be renamed. Export it and import it into a new database.')
+                raise ValueError('PostgreSQL databases created before alpha.20 cannot be renamed. Export it and import it into a new database.')
             new_bare = prefix + new_slug
             assigned = grants_on(users, slug)
             if engine == 'postgresql':
@@ -665,7 +665,7 @@ def manage_user(operation, account, meta, args, run, persist, enabled, prefix):
             raise ValueError('Type the user name to confirm deletion.')
         if engine == 'postgresql' and any(db_name(account, slug, item) == user and 'name' not in item
                                           for slug, item in inventory.items()):
-            raise ValueError('This user owns a PostgreSQL database created before alpha.19. Delete the database first.')
+            raise ValueError('This user owns a PostgreSQL database created before alpha.20. Delete the database first.')
         if engine == 'postgresql':
             for slug in list(entry.get('grants', {})):
                 item = inventory.get(slug)

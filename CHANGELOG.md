@@ -80,14 +80,8 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
-## 0.1.0-alpha.19
+## 0.1.0-alpha.20 — databases like a familiar hosting panel, phpMyAdmin
 
-- Add a checksum-pinned Easy Web 1.0.0 application installer backed by
-  `allanalmatech/easyWeb`.
-- Install Easy Web under the hosting account with the existing TLS, empty
-  MariaDB, staged extraction and document-root promotion safeguards.
-- Make WordPress available in App Installer and add an automatic,
-  checksum-pinned ClassicPress 2.8.0 installer.
 - Databases now work like a familiar hosting panel: databases and database
   users are separate, both named with the account prefix (`dax_shop`,
   `dax_admin`). Create, rename and delete databases; create users, change
@@ -100,7 +94,7 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
   and default to that role inside the database, so their tables stay shared.
   `installer/enable-databases.sh postgresql` switches the managed pg_hba rules
   from `sameuser` to `samerole`; re-run it on servers that already have PostgreSQL.
-- Databases created before alpha.19 keep their hashed name and login. The login
+- Databases created before alpha.20 keep their hashed name and login. The login
   now appears as a user with ALL PRIVILEGES on its database.
 - Import, export, off-site backups (`--user`) and the WordPress and Easy Web
   installers now take a database user and that user's password.
@@ -108,6 +102,15 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
   signature-verified phpMyAdmin 5.2.3 on its own HTTPS port (8444). The
   phpMyAdmin button signs in with a per-account MariaDB login that can reach
   only that account's databases and gets a new password at every sign-in.
+
+## 0.1.0-alpha.19
+
+- Add a checksum-pinned Easy Web 1.0.0 application installer backed by
+  `allanalmatech/easyWeb`.
+- Install Easy Web under the hosting account with the existing TLS, empty
+  MariaDB, staged extraction and document-root promotion safeguards.
+- Make WordPress available in App Installer and add an automatic,
+  checksum-pinned ClassicPress 2.8.0 installer.
 
 ## 0.1.0-alpha.18 — interface redesign
 

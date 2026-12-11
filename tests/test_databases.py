@@ -17,7 +17,7 @@ class Names(unittest.TestCase):
         for bad in ('a' * 16, '-x', 'x y'):
             with self.assertRaises(ValueError):
                 sql.user_label(bad)
-        # Pre-alpha.19 names stay stable.
+        # Pre-alpha.20 names stay stable.
         self.assertRegex(sql.identifier('hosting', 'app'), r'ap[a-f0-9]{24}\Z')
         with self.assertRaises(ValueError):
             sql.identifier('hosting', 'shop_2026')
@@ -97,7 +97,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(sql.credentials('hosting', self.meta, 'blog', 'hosting_reader')['database'], 'hosting_blog')
         with self.assertRaisesRegex(ValueError, 'ALL PRIVILEGES'):
             sql.credentials('hosting', self.meta, 'blog', 'hosting_reader', require_all=True)
-        # Pre-alpha.19 databases default to their own login.
+        # Pre-alpha.20 databases default to their own login.
         legacy = sql.credentials('hosting', self.meta, 'old', None)
         self.assertEqual(legacy['username'], legacy['database'])
 
