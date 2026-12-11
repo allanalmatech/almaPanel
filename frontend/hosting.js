@@ -298,6 +298,34 @@ function privilegeEditor(data, user, item) {
         <div class="toolbar"><button type="submit">Make changes</button><button type="button" class="subtle" id="privilege-cancel">Cancel</button></div></form></section>`;
 }
 
+// Open phpMyAdmin signed in as this account. The tab opens synchronously so that
+// popup blockers allow it, then moves to the one-time sign-in link.
+async function openPhpMyAdmin(base) {
+    const tab = window.open('about:blank', '_blank');
+    try {
+        const result = await api(base + 'databases', {action: 'phpmyadmin'});
+        const url = `https://${location.hostname}:${result.port}${result.path}`;
+        if (tab) { tab.opener = null; tab.location.replace(url); } else location.assign(url);
+    } catch (error) {
+        if (tab) tab.close();
+        throw error;
+    }
+}
+
+async function phpMyAdminView(epoch) {
+    const base = boundAccount();
+    const data = await api(base + 'databases');
+    if (!activeView(epoch, base)) return;
+    view('phpMyAdmin', 'Browse tables, run SQL queries, and import or export your MariaDB databases in phpMyAdmin.',
+        '<section class="panel">' + (data.phpmyadmin
+            ? `<p>phpMyAdmin opens in a new tab, already signed in. It shows only this account’s MariaDB databases
+                (${data.databases.filter(item => item.engine === 'mariadb').length} now). Create databases and users under <a href="#databases">Databases</a>.</p>
+               <button id="open-phpmyadmin">Open phpMyAdmin</button>
+               <p class="note">Each time you open phpMyAdmin from here, it gets a new sign-in. Sessions end after 30 minutes without activity.</p>`
+            : '<p>phpMyAdmin is not installed on this server yet. Ask the server administrator to run <code>installer/enable-phpmyadmin.sh</code>.</p>') + '</section>');
+    if (data.phpmyadmin) actionHandler($('#main'), '#open-phpmyadmin', async () => openPhpMyAdmin(base));
+}
+
 async function databaseView(epoch) {
     const base = boundAccount();
     const path = base + 'databases';
@@ -317,6 +345,8 @@ async function databaseView(epoch) {
         return;
     }
     view('Databases', 'Create databases and database users, and choose which users can use each database.',
+        (data.phpmyadmin ? `<div class="toolbar database-tools"><button class="subtle" id="db-phpmyadmin">phpMyAdmin</button>
+            <a class="button-link subtle" href="#database-wizard">Database Wizard</a></div>` : '') +
         `<section class="panel"><form id="database-form"><h2>Create new database</h2>
             <label>New database${prefix}<input name="label" required maxlength="40" pattern="[a-z0-9][a-z0-9_]{0,39}" autocomplete="off"></span></label>
             ${engineSelect}<p class="muted">${data.databases.length} of ${data.limit} databases.</p>
@@ -366,6 +396,7 @@ async function databaseView(epoch) {
         return result;
     };
     bindPassword('new-user');
+    if (data.phpmyadmin) actionHandler(scope, '#db-phpmyadmin', async () => openPhpMyAdmin(base));
     form('#database-form', async fields => send({action: 'create', label: fields.label, engine: fields.engine}));
     form('#user-form', async (fields, element) => {
         const password = checkedPassword(fields);

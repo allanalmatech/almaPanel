@@ -435,3 +435,6 @@ td,th{border-color:var(--line)}
 .wizard-steps li[aria-current=step]{background:var(--blue);color:var(--on-accent);font-weight:550}
 .wizard-steps li.done{background:var(--pale);color:var(--blue)}
 .toolbar progress{width:120px}
+.button-link.subtle{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.button-link.subtle:hover{border-color:var(--muted);filter:none}
+.database-tools{justify-content:flex-end;margin:-12px 0 16px}

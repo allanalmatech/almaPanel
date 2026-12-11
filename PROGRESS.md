@@ -444,3 +444,11 @@ Database Wizard. Dax's Easy Web installer (pushed the same day) is included.
 - `make check` 118 tests passed (8 skipped); `tests/integration/database_users.py`
   passed against MariaDB 10.11 and PostgreSQL 16; the Chromium suite passed with a
   new Databases and Database Wizard flow.
+- phpMyAdmin access added the same day: `installer/enable-phpmyadmin.sh` installs
+  signature-verified phpMyAdmin 5.2.3 on port 8444 with its own PHP pool. The
+  Databases page signs in with a per-account login (`ap_pma_<account>`) that is
+  re-keyed at every sign-in and granted only the account's MariaDB databases.
+  Real MariaDB tests confirm it cannot reach another account, a look-alike name
+  or `mysql`; PHP tests cover the one-time token and session cookie flags. The
+  phpMyAdmin application itself is not exercised here (its download host is not
+  reachable from the build workspace); the first full run is on the server.

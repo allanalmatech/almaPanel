@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory() as temp:
                               'SHOW VIEW', 'TRIGGER', 'UPDATE']
 
             def sql_listing():
-                return {'engines': ['mariadb'], 'limit': 10, 'user_limit': 20, 'prefix': 'browserhost_',
+                return {'engines': ['mariadb'], 'limit': 10, 'user_limit': 20, 'prefix': 'browserhost_', 'phpmyadmin': True,
                         'privileges': all_privileges, 'postgresql_shared': False,
                         'databases': [{**item, 'users': [{'user': user['user'], 'privileges': user['grants'][item['label']]}
                                                          for user in sql_state['users'] if item['label'] in user['grants']]}
@@ -174,6 +174,8 @@ with tempfile.TemporaryDirectory() as temp:
                     route.fulfill(json={'message': f'{body["user"]} now has {", ".join(body["privileges"])} on browserhost_{body["label"]}.'})
                 elif action == 'check':
                     route.fulfill(json={'results': [{'table': 'orders', 'type': 'status', 'message': 'OK'}], 'message': 'Checked 1 tables.'})
+                elif action == 'phpmyadmin':
+                    route.fulfill(json={'port': 8444, 'path': '/almapanel-signon.php?token=' + 'b' * 64, 'databases': 1})
                 elif action == 'user_password':
                     route.fulfill(json={'user': body['user'], 'password': body['password'], 'message': f'Password changed for {body["user"]}.'})
                 else:
@@ -216,6 +218,18 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_text('Password changed for browserhost_admin.', exact=True).wait_for()
             if os.environ.get('ALMA_QA_DIR'):
                 qa_shot('databases')
+            # phpMyAdmin opens in a new tab at the one-time sign-in link on its own port.
+            page.context.route('https://localhost:8444/**', lambda route: route.fulfill(
+                status=200, content_type='text/html', body='<title>phpMyAdmin</title><h1>phpMyAdmin stand-in</h1>'))
+            with page.expect_popup() as popup_info:
+                page.locator('#db-phpmyadmin').click()
+            popup = popup_info.value
+            popup.wait_for_url('https://localhost:8444/almapanel-signon.php?token=' + 'b' * 64)
+            assert popup.evaluate('window.opener') is None
+            popup.close()
+            open_tool('phpmyadmin')
+            page.get_by_role('button', name='Open phpMyAdmin').wait_for()
+            page.context.unroute('https://localhost:8444/**')
             open_tool('database-wizard')
             page.get_by_role('heading', name='Step 1: Create a database').wait_for()
             page.locator('#wizard-db [name=label]').fill('blog')

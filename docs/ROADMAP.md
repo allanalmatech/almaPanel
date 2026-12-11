@@ -53,7 +53,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Databases (MariaDB and PostgreSQL) | Available (alpha.19) | Separate users, privileges, rename, check and repair |
 | Database Wizard | Available (alpha.19) | — |
 | Remote Database Access | Planned (B) | Host-restricted grants and firewall rules |
-| Database Manager (phpMyAdmin-style) | Planned (B) | A web database client behind panel sign-in, in its own PHP pool |
+| phpMyAdmin | Available (alpha.19) | `installer/enable-phpmyadmin.sh`; single sign-on per account |
 
 ## Domains
 

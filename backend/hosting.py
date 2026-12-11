@@ -125,7 +125,7 @@ DATABASE_FIELDS = {
     'import': ('label', 'username', 'password', 'confirm', 'content'), 'export': ('label', 'username', 'password'),
     'download': ('file', 'offset', 'revision'), 'export_delete': ('file',),
     'user_create': ('username', 'engine', 'password'), 'user_password': ('user', 'password'),
-    'user_rename': ('user', 'new_username'), 'user_delete': ('user', 'confirm'),
+    'user_rename': ('user', 'new_username'), 'user_delete': ('user', 'confirm'), 'phpmyadmin': (),
 }
 
 
@@ -134,7 +134,7 @@ def databases(db, user, account, method, body, ip):
         return c.rpc('database.list', name=account['name'])
     action = allowed(body, {'create', 'password', 'delete', 'usage', 'import', 'export', 'download', 'export_delete',
                             'rename', 'check', 'repair', 'grant', 'revoke',
-                            'user_create', 'user_password', 'user_rename', 'user_delete'})
+                            'user_create', 'user_password', 'user_rename', 'user_delete', 'phpmyadmin'})
     fields = {key: body.get(key) for key in DATABASE_FIELDS.get(action, ())}
     result = c.rpc(f'database.{action}', name=account['name'], **fields)
     if action not in ('usage', 'download', 'check'):

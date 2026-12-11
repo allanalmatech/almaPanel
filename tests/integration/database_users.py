@@ -122,6 +122,41 @@ class RealDatabaseUsers(unittest.TestCase):
         self.call('user_delete', user=legacy, confirm=legacy)
         self.assertEqual(self.call('list')['users'], [])
 
+    def test_phpmyadmin_login_sees_only_the_account(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (folder / 'profile.json').write_text('{"version": "5.2.3", "port": 8444}')
+        (folder / 'sso').mkdir()
+        self.enterContext(patch.object(sql, 'PMA_PROFILE', folder / 'profile.json'))
+        self.enterContext(patch.object(sql, 'PMA_TOKENS', folder / 'sso'))
+        self.call('create', label='crm', engine='mariadb')
+        other = 'zz' + secrets.token_hex(3) + '_crm'
+        sql.mariadb(run, f'CREATE DATABASE `{other}`; CREATE DATABASE `{ACCOUNT}xcrm`;')
+        try:
+            self.assertTrue(self.call('list')['phpmyadmin'])
+            first = self.call('phpmyadmin')
+            token = first['path'].rsplit('=', 1)[1]
+            login = json.loads((folder / 'sso' / f'{token}.json').read_text())
+            self.assertEqual(login['user'], f'ap_pma_{ACCOUNT}')
+            self.assertEqual(maria_as(login['user'], login['password'], 'SELECT 1', f'{ACCOUNT}_crm').returncode, 0)
+            for denied in (other, f'{ACCOUNT}xcrm', 'mysql'):
+                self.assertNotEqual(maria_as(login['user'], login['password'], 'SELECT 1', denied).returncode, 0, denied)
+            # Each sign-in rotates the password; the previous one stops working.
+            second = self.call('phpmyadmin')
+            renewed = json.loads((folder / 'sso' / (second['path'].rsplit('=', 1)[1] + '.json')).read_text())
+            self.assertNotEqual(maria_as(login['user'], login['password'], 'SELECT 1', f'{ACCOUNT}_crm').returncode, 0)
+            self.assertEqual(maria_as(renewed['user'], renewed['password'], 'SELECT 1', f'{ACCOUNT}_crm').returncode, 0)
+            # A deleted database leaves the phpMyAdmin login at the next sign-in.
+            self.call('delete', label='crm', confirm=f'{ACCOUNT}_crm')
+            self.call('phpmyadmin')
+            grants = sql.mariadb(run, f"SHOW GRANTS FOR 'ap_pma_{ACCOUNT}'@'localhost';")
+            self.assertNotIn('crm', grants)
+        finally:
+            sql.mariadb(run, f"DROP DATABASE IF EXISTS `{other}`; DROP DATABASE IF EXISTS `{ACCOUNT}xcrm`; "
+                             f"DROP USER IF EXISTS 'ap_pma_{ACCOUNT}'@'localhost';")
+
     def test_postgresql_shared_database(self):
         self.assertTrue(sql.pg_shared(run))
         app = f'{ACCOUNT}_app'

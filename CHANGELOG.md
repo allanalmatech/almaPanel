@@ -104,6 +104,10 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
   now appears as a user with ALL PRIVILEGES on its database.
 - Import, export, off-site backups (`--user`) and the WordPress and Easy Web
   installers now take a database user and that user's password.
+- phpMyAdmin with single sign-on: `installer/enable-phpmyadmin.sh` installs a
+  signature-verified phpMyAdmin 5.2.3 on its own HTTPS port (8444). The
+  phpMyAdmin button signs in with a per-account MariaDB login that can reach
+  only that account's databases and gets a new password at every sign-in.
 
 ## 0.1.0-alpha.18 — interface redesign
 

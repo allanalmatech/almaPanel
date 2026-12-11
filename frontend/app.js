@@ -43,7 +43,7 @@ const catalog=[
         ['FTP Accounts','soon-ftp-accounts',7,'Create FTP logins limited to a folder',SOON],['Backup Wizard','soon-backup-wizard',0,'Step-by-step full backup and restore',SOON],
         ['Git Version Control','soon-git-version-control',5,'Create, clone and deploy private repositories',SOON]]},
     {label:'Databases',tools:[['Databases','databases',1,'Databases, users and privileges for MariaDB and PostgreSQL'],
-        ['Database Manager','soon-database-manager',1,'Browse tables and run SQL in the browser',SOON],['Database Wizard','database-wizard',1,'Create a database, user and privileges step by step'],
+        ['phpMyAdmin','phpmyadmin',1,'Browse tables and run SQL in the browser'],['Database Wizard','database-wizard',1,'Create a database, user and privileges step by step'],
         ['Remote Database Access','soon-remote-database',2,'Allow chosen hosts to connect to your databases',SOON]]},
     {label:'Domains',tools:[['Domains','domains',2,'Manage websites, aliases and document roots'],['Redirects','redirects',2,'Send a domain to another address'],
         ['WordPress Management','wordpress',15,'Install WordPress on an HTTPS website'],['Zone Editor','soon-zone-editor',2,'Edit DNS records for your domains',SOON],
@@ -189,6 +189,7 @@ if(page==='domains'){await domainsView(epoch);return;}
 if(page==='tls'){await tlsView(epoch);return;}
 if(page==='databases'){await databaseView(epoch);return;}
 if(page==='database-wizard'){await databaseWizardView(epoch);return;}
+if(page==='phpmyadmin'){await phpMyAdminView(epoch);return;}
 if(page==='dns'){await dnsView(epoch);return;}
 if(page==='offsite-backups'){await offsiteBackupsView(epoch);return;}
 if(page==='backups'){await backupsView(epoch);return;}

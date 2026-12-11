@@ -594,5 +594,8 @@ The full list, phases and requirements are in docs/ROADMAP.md.
 - [x] Real MariaDB and PostgreSQL integration test (`tests/integration/database_users.py`).
 - [ ] Run the integration test and re-run `enable-databases.sh postgresql` on the installed Amazon Linux server.
 - [ ] Remote Database Access (host-restricted grants and firewall rules).
-- [ ] Database Manager (phpMyAdmin-style web client).
+- [x] phpMyAdmin with per-account single sign-on (`installer/enable-phpmyadmin.sh`).
+- [ ] Run `enable-phpmyadmin.sh` on the Amazon Linux server and check sign-in, import and export.
+- [ ] Move to a phpMyAdmin release that fixes the open 5.2.3 issues when one ships.
+- [ ] Drop the `ap_pma_<account>` login when an account is suspended or removed.
 - [ ] Phase A email (DKIM, spam filters, greylisting, routing, importer): work in progress, not in alpha.19.

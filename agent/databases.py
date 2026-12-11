@@ -12,11 +12,15 @@ Databases created before alpha.19 used one hashed name for the database and its
 login. Those stay usable: normalize() records each old login as a user with ALL
 PRIVILEGES on its database, so existing applications keep working.
 """
+import grp
 import hashlib
+import json
+import os
 from pathlib import Path
 import re
 import secrets
 import subprocess
+import time
 
 from backend.core import name
 
@@ -32,6 +36,9 @@ SECRET = re.compile(r'[A-Za-z0-9_~-]{16,96}\Z')
 MAX_DATABASES = 10
 MAX_USERS = 20
 MAX_TABLES = 500
+PMA_PROFILE = Path('/etc/almapanel/phpmyadmin.json')
+PMA_TOKENS = Path('/etc/almapanel-phpmyadmin/sso')
+PMA_TOKEN_SECONDS = 60
 ALL = 'ALL PRIVILEGES'
 # The privileges offered for MariaDB, as in familiar hosting panels.
 MARIA_PRIVILEGES = ('ALTER', 'ALTER ROUTINE', 'CREATE', 'CREATE ROUTINE', 'CREATE TEMPORARY TABLES',
@@ -351,6 +358,56 @@ def usage(engine, bare, run):
     return sizes(engine, [bare], run).get(bare, 0)
 
 
+# ---- phpMyAdmin single sign-on ---------------------------------------------------
+
+def phpmyadmin_profile():
+    if not PMA_PROFILE.is_file():
+        return None
+    item = json.loads(PMA_PROFILE.read_text())
+    port = item.get('port')
+    if type(port) is not int or not 1024 <= port <= 65535:
+        raise ValueError('Invalid phpMyAdmin configuration.')
+    return {'port': port, 'version': str(item.get('version', ''))}
+
+
+def phpmyadmin_login(account, meta, run):
+    """Refresh the account's phpMyAdmin login and return a one-time sign-in path.
+
+    The login ap_pma_<account> is reserved (account names are at least three
+    characters, so no tenant prefix can produce it). It gets a new password and
+    exactly the account's MariaDB databases on every sign-in.
+    """
+    settings = phpmyadmin_profile()
+    if not settings:
+        raise ValueError('phpMyAdmin is not installed. Ask the server administrator to run installer/enable-phpmyadmin.sh.')
+    if 'mariadb' not in installed():
+        raise ValueError('phpMyAdmin needs MariaDB. Ask the server administrator to enable it.')
+    user = checked('ap_pma_' + name(account))
+    password = secrets.token_urlsafe(24)
+    targets = sorted(db_name(account, slug, item) for slug, item in meta.get('databases', {}).items()
+                     if item['engine'] == 'mariadb')
+    statements = [f"CREATE USER IF NOT EXISTS {maria_user(user)} IDENTIFIED BY '{password}' WITH MAX_USER_CONNECTIONS 10;",
+                  f"ALTER USER {maria_user(user)} IDENTIFIED BY '{password}' WITH MAX_USER_CONNECTIONS 10;",
+                  f'REVOKE ALL PRIVILEGES, GRANT OPTION FROM {maria_user(user)};']
+    statements += [f'GRANT ALL PRIVILEGES ON {maria_target(database)} TO {maria_user(user)};' for database in targets]
+    mariadb(run, '\n'.join(statements))
+    now = time.time()
+    for old in PMA_TOKENS.glob('*.json'):
+        try:
+            if old.lstat().st_mtime < now - 2 * PMA_TOKEN_SECONDS:
+                old.unlink()
+        except FileNotFoundError:
+            pass
+    token = secrets.token_hex(32)
+    fd = os.open(PMA_TOKENS / f'{token}.json', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o640)
+    try:
+        os.fchown(fd, 0, grp.getgrnam('almapanel-pma').gr_gid)
+        os.write(fd, json.dumps({'user': user, 'password': password, 'expires': int(now) + PMA_TOKEN_SECONDS}).encode())
+    finally:
+        os.close(fd)
+    return {'port': settings['port'], 'path': f'/almapanel-signon.php?token={token}', 'databases': len(targets)}
+
+
 # ---- Registry -------------------------------------------------------------------
 
 def normalize(account, meta):
@@ -450,7 +507,8 @@ def manage(operation, account, meta, args, run, persist):
                     shared['postgresql'] = pg_shared(run)
                 except (subprocess.SubprocessError, OSError):
                     shared['postgresql'] = False
-            return {'engines': enabled, 'limit': MAX_DATABASES, 'user_limit': MAX_USERS, 'prefix': prefix,
+            pma = PMA_PROFILE.is_file() and 'mariadb' in enabled
+            return {'engines': enabled, 'limit': MAX_DATABASES, 'user_limit': MAX_USERS, 'prefix': prefix, 'phpmyadmin': pma,
                     'privileges': list(MARIA_PRIVILEGES), 'postgresql_shared': shared.get('postgresql', False),
                     'databases': [{**connection(account, slug, item, users),
                                    'bytes': found.get(db_name(account, slug, item))}
@@ -459,6 +517,8 @@ def manage(operation, account, meta, args, run, persist):
                                'databases': sorted(entry.get('grants', {}))}
                               for user, entry in sorted(users.items())]}
 
+        if operation == 'database.phpmyadmin':
+            return phpmyadmin_login(account, meta, run)
         if operation.startswith('database.user_'):
             return manage_user(operation, account, meta, args, run, persist, enabled, prefix)
 

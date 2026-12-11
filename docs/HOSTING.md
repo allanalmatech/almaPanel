@@ -69,6 +69,39 @@ Export and download a copy first. PostgreSQL imports use a transaction.
 MariaDB DDL can commit before an import error, so use a separate database when
 testing a restore. Temporary export files are stored outside public web roots.
 
+### phpMyAdmin
+
+```bash
+sudo bash installer/enable-phpmyadmin.sh            # after enable-databases.sh mariadb
+sudo bash installer/enable-phpmyadmin.sh --sha256 HASH   # optional: pin a hash from phpmyadmin.net
+```
+
+The script downloads phpMyAdmin 5.2.3, verifies its PGP signature against the
+phpMyAdmin release keyring and its published SHA-256 sum, records the verified
+hash, and installs it in `/opt/almapanel-phpmyadmin` with its own PHP-FPM pool
+and `almapanel-pma` user. It listens on port 8444 wherever the panel listens.
+With a loopback panel, add the port to the SSH tunnel:
+`ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:8444 …`. With a public panel,
+allow TCP 8444 from your address in the firewall or EC2 security group.
+
+Customers open it from **Databases → phpMyAdmin**. The agent gives the account's
+reserved MariaDB login `ap_pma_<account>` a new password and exactly the
+account's MariaDB databases, then writes a one-time token that expires after
+60 seconds. phpMyAdmin never shows a login form and cannot reach other
+accounts' databases or the server's system databases.
+
+phpMyAdmin runs on a separate port so its pages never share an origin with the
+panel; the panel's session cookie is HttpOnly and SameSite=Strict, its CSRF
+token is never in a cookie, and POST requests from another origin are refused.
+
+Known issues: phpMyAdmin 5.2.3 is the current release, and in December 2026
+several reported issues affect versions "through 5.2.3" with no fixed release.
+The installation removes `setup/` (SSRF), uses SameSite=Strict cookies (CSRF),
+and has no configuration storage database, which keeps Designer settings,
+central columns, Designer history and two-factor setup turned off. Install a
+fixed release when one is published by updating `VERSION` in the script and
+running it again.
+
 The SSL/TLS page can use a locally installed Certbot with HTTP validation.
 The domain must resolve publicly to this EC2 instance, and inbound TCP 80
 must reach Nginx. Allow 443 for site HTTPS. If Certbot is unavailable in your

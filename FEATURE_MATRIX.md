@@ -45,7 +45,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Syntax highlighting | Files | Implemented in editor | Live highlighting for common hosting languages; revision-aware saves | Chromium edit/save and Linux revision test | Ubuntu 24.04 / AL2023 | 1 MiB UTF-8 editor; plain text fallback for larger source |
 | Hidden files toggle | Files | Implemented locally | Server-side listing and search visibility options | Linux and Chromium | Ubuntu 24.04 / AL2023 | Reserved staging files are always hidden |
 | Drag and drop upload | Files | Implemented locally | Private chunking, retries, progress, cancel and atomic publish | Chromium input/drop and 256 MiB Linux CLI checksum test | Ubuntu 24.04 / AL2023 | 256 MiB per file and 50 files in a picker batch |
-| phpMyAdmin | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| phpMyAdmin | Databases | Implemented locally | phpMyAdmin 5.2.3, own port, PHP pool and identity; one-time sign-on per account | Real MariaDB login isolation and PHP sign-on tests | Ubuntu 24.04 / AL2023 | Live install pending; see docs/HOSTING.md for known 5.2.3 issues |
 | MySQL Databases | Databases | Implemented locally | Prefixed databases and users, ALL or chosen privileges, rename, check and repair | Real MariaDB local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; MySQL server adapter and remote access remain open |
 | MySQL Database Wizard | Databases | Implemented locally | Three steps: database, user, privileges | Real MariaDB and browser tests | Ubuntu 24.04 / AL2023 | Live VM acceptance pending |
 | Remote MySQL | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
