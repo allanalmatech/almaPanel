@@ -86,6 +86,8 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
   `allanalmatech/easyWeb`.
 - Install Easy Web under the hosting account with the existing TLS, empty
   MariaDB, staged extraction and document-root promotion safeguards.
+- Make WordPress available in App Installer and add an automatic,
+  checksum-pinned ClassicPress 2.8.0 installer.
 
 ## 0.1.0-alpha.18 — interface redesign
 

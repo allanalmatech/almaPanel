@@ -58,6 +58,12 @@ def operate(root, request, private=None):
         else:
             from easy_web import install
         return install(root, request)
+    if action == 'classicpress_install':
+        if __package__:
+            from .classicpress import install
+        else:
+            from classicpress import install
+        return install(root, request)
     if action in ('cron_validate', 'cron_execute'):
         return cron_script(root, parts, action)
     if action == 'git_release':

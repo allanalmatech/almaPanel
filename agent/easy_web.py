@@ -15,6 +15,8 @@ SOURCE_COMMIT = '6912cd8d338dc74369ca8b6bcab0654f2e59ae98'
 ARCHIVE_SHA256 = 'a3990186061ce14ec6588538f83de24bb590c1bc63327492b79ecd9b3a1706b7'
 ARCHIVE_PATH = f'/allanalmatech/easyWeb/zip/{SOURCE_COMMIT}'
 WRAPPER = f'easyWeb-{SOURCE_COMMIT}'
+# The reviewed archive expands to 137,461,957 bytes.
+EXPANDED_LIMIT = 160 * 1024 * 1024
 
 
 def fetch_release(path):
@@ -42,4 +44,4 @@ def fetch_release(path):
 
 def install(root, request):
     return install_release(root, request, name='Easy Web', version=VERSION,
-                           wrapper=WRAPPER, fetch=fetch_release)
+                           wrapper=WRAPPER, fetch=fetch_release, max_bytes=EXPANDED_LIMIT)

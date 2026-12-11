@@ -396,6 +396,7 @@ credentials go directly to the local agent and stay out of job payloads.
 | `/accounts/{id}/git` | POST | Queue public HTTPS source staging to a new folder. |
 | `/accounts/{id}/wordpress` | POST | Install into an HTTPS website using an empty account database. |
 | `/accounts/{id}/easy-web` | POST | Install the checksum-pinned Easy Web release into an HTTPS website using an empty account database. |
+| `/accounts/{id}/classicpress` | POST | Install checksum-pinned ClassicPress into an HTTPS website using an empty account database. |
 | `/accounts/{id}/cron` | GET, POST | List, create or delete scheduled account PHP scripts. |
 
 API tokens use `Authorization: Bearer <token>`. They permit GET on account

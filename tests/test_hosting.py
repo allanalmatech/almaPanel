@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
-from agent import databases, deployments, dns, easy_web, file_tools, metrics, php_settings, sftp_access, site_security, sites
+from agent import classicpress, databases, deployments, dns, easy_web, file_tools, metrics, php_settings, sftp_access, site_security, sites
 from agent.files import operate
 from backend import core as c, schedules, security
 from tests import test_core
@@ -306,6 +306,7 @@ class EasyWebInstaller(unittest.TestCase):
             package.writestr(f'{wrapper}/wp-content/', '')
 
     def test_installs_pinned_release_through_hardened_wordpress_setup(self):
+        self.assertGreaterEqual(easy_web.EXPANDED_LIMIT, 137461957)
         with patch.object(easy_web, 'fetch_release', side_effect=self.archive), \
                 patch('agent.wordpress.subprocess.run', return_value=Mock(returncode=0)):
             result = easy_web.install(self.rootfd, self.request)
@@ -322,6 +323,15 @@ class EasyWebInstaller(unittest.TestCase):
                 self.assertRaises((FileNotFoundError, ValueError)):
             easy_web.install(self.rootfd, self.request)
         self.assertFalse((self.root / 'easy-web').exists())
+
+    def test_classicpress_uses_the_automatic_installer(self):
+        request = {**self.request, 'destination': 'classicpress'}
+        with patch.object(classicpress, 'fetch_release',
+                          side_effect=lambda path: self.archive(path, classicpress.WRAPPER)), \
+                patch('agent.wordpress.subprocess.run', return_value=Mock(returncode=0)):
+            result = classicpress.install(self.rootfd, request)
+        self.assertEqual(result['version'], '2.8.0')
+        self.assertTrue((self.root / 'classicpress' / 'wp-config.php').is_file())
 
 
 class Validation(unittest.TestCase):

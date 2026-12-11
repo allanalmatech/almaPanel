@@ -87,8 +87,10 @@ class Rendering(unittest.TestCase):
         self.assertNotIn('location ^~ /media', config)
 
     def test_easy_web_uses_permalink_fallback(self):
-        config = self.render({}, application='easy-web')
-        self.assertIn(' location / { try_files $uri $uri/ /index.php?$args; }', config)
+        for application in ('easy-web', 'classicpress'):
+            with self.subTest(application=application):
+                config = self.render({}, application=application)
+                self.assertIn(' location / { try_files $uri $uri/ /index.php?$args; }', config)
 
 
 def free_port():

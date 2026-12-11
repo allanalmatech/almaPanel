@@ -95,6 +95,8 @@ secondary synchronization and DNSSEC remain separate work.
   MariaDB requirements. almaPanel downloads only the pinned `v1.0.0` release
   from `allanalmatech/easyWeb`, verifies its SHA-256 checksum, initializes it as
   the hosting account and promotes the new document root after setup succeeds.
+- **ClassicPress** is an automatic GPL CMS install with the same HTTPS and
+  empty MariaDB requirements. The source commit and archive checksum are pinned.
 - **Git Deployment** stages a public provider branch into a new folder. Review
   the result, then change the domain’s document root. Keep the previous
   folder if you need to switch back. Private credentials, build scripts and

@@ -98,7 +98,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Optimize Website | Available (alpha.16) | — |
 | PHP Version Manager (MultiPHP, Select PHP Version) | Planned (C) | Several PHP-FPM versions per distribution and a version per website |
 | Setup Node.js App, Setup Python App, Application Manager | Planned (C) | Services under the account UID behind Nginx, with port allocation and limits |
-| App Installer (Softaculous and Site Software) | Partial (alpha.19) | Easy Web is available; additional reviewed installers remain planned |
+| App Installer (Softaculous and Site Software) | Partial (alpha.19) | Automatic WordPress, Easy Web and ClassicPress installs |
 | PHP PEAR Packages, Perl Modules | Planned (C) | Per-account package directories |
 | SitePad Website Builder (third-party) | Not bundled | See Website Builder |
 

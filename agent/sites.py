@@ -134,7 +134,7 @@ def render(base, php_run, account, host, meta, suspended=False):
         root = base / account / 'public_html'
         if relative:
             root /= relative
-        fallback = ('$uri $uri/ /index.php?$args' if parent.get('application', {}).get('type') in ('wordpress', 'easy-web')
+        fallback = ('$uri $uri/ /index.php?$args' if parent.get('application', {}).get('type') in ('wordpress', 'easy-web', 'classicpress')
                     else '$uri $uri/ =404')
         from agent.site_options import render as render_options
         option_directives, option_locations = render_options(parent, fallback)

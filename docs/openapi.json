@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "almaPanel API",
-    "version": "0.1.0-alpha.18",
+    "version": "0.1.0-alpha.19",
     "description": "Copyright 2026 Alma Tech Labs Inc. Hosting evaluation for Ubuntu 24.04 and Amazon Linux 2023.",
     "contact": {
       "name": "Alma Tech Labs Inc.",
@@ -4918,7 +4918,7 @@
     },
     "/accounts/{id}/wordpress": {
       "post": {
-        "summary": "Install WordPress into a new HTTPS document root",
+        "summary": "Install a WordPress-compatible CMS into a new HTTPS document root",
         "security": [
           {
             "session": []
@@ -5027,6 +5027,9 @@
       }
     },
     "/accounts/{id}/easy-web": {
+      "$ref": "#/paths/~1accounts~1{id}~1wordpress"
+    },
+    "/accounts/{id}/classicpress": {
       "$ref": "#/paths/~1accounts~1{id}~1wordpress"
     },
     "/updates": {

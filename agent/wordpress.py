@@ -60,7 +60,7 @@ def fetch_release(path):
         raise ValueError('WordPress archive failed checksum verification.')
 
 
-def install_release(root, request, *, name, version, wrapper, fetch):
+def install_release(root, request, *, name, version, wrapper, fetch, max_bytes=LIMIT):
     destination = files.components(request.get('destination'))
     if not destination:
         raise ValueError(f'Choose a new {name} folder.')
@@ -113,7 +113,7 @@ def install_release(root, request, *, name, version, wrapper, fetch):
 
         source = os.open(folder, files.NOFOLLOW_DIR)
         try:
-            files.extract_zip(source, ['wordpress.zip'], root, destination, max_bytes=LIMIT, prepare=prepare)
+            files.extract_zip(source, ['wordpress.zip'], root, destination, max_bytes=max_bytes, prepare=prepare)
         finally:
             os.close(source)
     return {'message': f'{name} installed in a new folder. Set the domain’s document root to this folder.',

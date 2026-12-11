@@ -415,3 +415,12 @@ added to the static allowlist in `backend/app.py`.
 - Published v0.1.0-alpha.18 as the first signed GitHub Release; the EC2 dashboard
   updater verified it and reports the installed version as current. Release steps are
   in docs/RELEASING.md, and `installer/enable-dashboard-updates.sh` enrolls the key.
+
+## 2026-12-11 · 0.1.0-alpha.19 application installer
+
+- Added automatic, checksum-pinned installers for WordPress, Easy Web and
+  ClassicPress, all using HTTPS sites and dedicated empty MariaDB databases.
+- CMS source URLs, checksums and archive layouts are fixed in the agent; browser
+  requests cannot provide download URLs or commands.
+- Source is ready for the signed alpha.19 update build. Existing servers remain
+  on alpha.18 until the release manifest is signed by the enrolled release key.

@@ -409,16 +409,24 @@ def website_options(operation, account, data, args):
     return {'message': labels[section] + ' applied.', section: value}
 
 
-def install_wordpress(account, data, args, easy_web=False):
+def install_wordpress(account, data, args, application='wordpress'):
     from copy import deepcopy
-    if easy_web:
+    if application == 'easy-web':
         from agent.easy_web import SOURCE_COMMIT, VERSION
+        product = 'Easy Web'
+        action = 'easy_web_install'
+        source = 'allanalmatech/easyWeb'
+    elif application == 'classicpress':
+        from agent.classicpress import SOURCE_COMMIT, VERSION
+        product = 'ClassicPress'
+        action = 'classicpress_install'
+        source = 'ClassicPress/ClassicPress-release'
     else:
         from agent.wordpress import VERSION
+        product = 'WordPress'
+        action = 'wordpress_install'
+        source = None
     import re
-
-    product = 'Easy Web' if easy_web else 'WordPress'
-    application = 'easy-web' if easy_web else 'wordpress'
 
     host = domain(args.get('domain'))
     meta = data[account]
@@ -427,7 +435,8 @@ def install_wordpress(account, data, args, easy_web=False):
         raise ValueError('Select a website you own.')
     if setting.get('privacy'):
         raise ValueError('Remove directory privacy rules before switching this document root.')
-    if not setting.get('tls'):
+    certificate = sites.certificate_status(host, meta, run)
+    if not setting.get('tls') or certificate['state'] not in ('active', 'expiring'):
         raise ValueError(f'Install a valid TLS certificate before configuring {product}.')
     root = sites.docroot(args.get('destination'))
     if not root:
@@ -460,14 +469,14 @@ def install_wordpress(account, data, args, easy_web=False):
     tenant = pwd.getpwnam('ap_' + account)
     home = BASE / account / 'public_html'
     tenant_files(account, tenant, home, {
-        'action': 'easy_web_install' if easy_web else 'wordpress_install', 'destination': root,
+        'action': action, 'destination': root,
         'database': db, 'db_password': password, 'url': 'https://' + host,
         'admin': {'title': title, 'username': username, 'email': email, 'password': secret},
     })
     before = deepcopy(meta)
     app_meta = {'type': application, 'version': VERSION}
-    if easy_web:
-        app_meta.update({'source': 'allanalmatech/easyWeb', 'commit': SOURCE_COMMIT})
+    if source:
+        app_meta.update({'source': source, 'commit': SOURCE_COMMIT})
     meta.setdefault('sites', {})[host] = {**setting, 'root': root, 'force_https': True,
                                         'application': app_meta}
     try:
@@ -572,7 +581,9 @@ def dispatch(operation,args):
     if operation == 'wordpress.install':
         return install_wordpress(account, data, args)
     if operation == 'easy_web.install':
-        return install_wordpress(account, data, args, easy_web=True)
+        return install_wordpress(account, data, args, application='easy-web')
+    if operation == 'classicpress.install':
+        return install_wordpress(account, data, args, application='classicpress')
     if operation in ('database.export', 'database.import', 'database.download', 'database.export_delete'):
         tenant = pwd.getpwnam('ap_' + account)
         home = BASE / account / 'public_html'

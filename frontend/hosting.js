@@ -651,31 +651,39 @@ async function appInstallerView(epoch) {
     const sites = domains.sites.filter(site => (!site.kind || site.kind === 'site') &&
         ['active', 'expiring'].includes(site.certificate.state));
     const sql = databases.databases.filter(item => item.engine === 'mariadb');
+    const automaticForm = (id, name, folder) => sites.length && sql.length ? `<form id="${id}-form">
+        <label>Website<select name="domain">${sites.map(site => `<option>${esc(site.name)}</option>`).join('')}</select></label>
+        <label>Database<select name="label">${sql.map(item => `<option>${esc(item.label)}</option>`).join('')}</select></label>
+        ${field('db_password', 'Database password', 'password', 'autocomplete="off"')}
+        ${field('destination', 'New folder under public_html', 'text', `placeholder="${folder}"`)}
+        ${field('title', 'Site title', 'text', 'maxlength="120"')}
+        ${field('username', `${name} administrator username`, 'text', 'maxlength="40"')}
+        ${field('email', `${name} administrator email`, 'email')}
+        ${field('password', `${name} administrator password`, 'password', 'autocomplete="new-password" minlength="16" maxlength="128"')}
+        <label><input type="checkbox" required>Switch the domain to the new ${name} folder after installation.</label>
+        <button type="submit">Install ${name}</button></form><p id="${id}-result" role="status"></p>` :
+        '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database under <a href="#databases">Databases</a> first.</p>';
     view('App Installer', 'Install checksum-verified applications from reviewed sources.',
-        `<section class="panel"><h2>Easy Web 1.0.0</h2><p>A web publishing platform based on WordPress 7.2. Source: <a href="https://github.com/allanalmatech/easyWeb" target="_blank" rel="noopener">allanalmatech/easyWeb</a>.</p>` +
-        (sites.length && sql.length ? `<form id="easy-web-form">
-            <label>Website<select name="domain">${sites.map(site => `<option>${esc(site.name)}</option>`).join('')}</select></label>
-            <label>Database<select name="label">${sql.map(item => `<option>${esc(item.label)}</option>`).join('')}</select></label>
-            ${field('db_password', 'Database password', 'password', 'autocomplete="off"')}
-            ${field('destination', 'New folder under public_html', 'text', 'placeholder="easy-web"')}
-            ${field('title', 'Site title', 'text', 'maxlength="120"')}
-            ${field('username', 'Easy Web administrator username', 'text', 'maxlength="40"')}
-            ${field('email', 'Easy Web administrator email', 'email')}
-            ${field('password', 'Easy Web administrator password', 'password', 'autocomplete="new-password" minlength="16" maxlength="128"')}
-            <label><input type="checkbox" required>Switch the domain to the new Easy Web folder after installation.</label>
-            <button type="submit">Install Easy Web</button></form><p id="easy-web-result" role="status"></p>`
-            : '<p>Add a certificate under <a href="#tls">SSL/TLS</a> and create an empty MariaDB database under <a href="#databases">Databases</a> to install Easy Web.</p>') + '</section>');
-    if ($('#easy-web-form')) form('#easy-web-form', async fields => {
-        const result = await api(base + 'easy-web', fields);
-        if (!activeView(epoch, base)) return;
-        $('#easy-web-form').reset();
-        const link = document.createElement('a');
-        link.href = result.url;
-        link.textContent = 'Open Easy Web administration';
-        link.target = '_blank';
-        link.rel = 'noopener';
-        $('#easy-web-result').append(result.message + ' ', link);
-    });
+        `<section class="panel"><h2>WordPress 7.1.4</h2><p>Automatic installation from the checksum-pinned GPL release at wordpress.org.</p>${automaticForm('wordpress-app', 'WordPress', 'wordpress')}</section>
+        <section class="panel"><h2>Easy Web 1.0.0</h2><p>Automatic installation of Alma Technology's GPL publishing platform based on WordPress 7.2.</p>${automaticForm('easy-web', 'Easy Web', 'easy-web')}</section>
+        <section class="panel"><h2>ClassicPress 2.8.0</h2><p>Automatic installation of the free GPL business CMS from its immutable official release.</p>${automaticForm('classicpress', 'ClassicPress', 'classicpress')}</section>`);
+    const bindInstaller = (id, endpoint, label) => {
+        if (!$(`#${id}-form`)) return;
+        form(`#${id}-form`, async fields => {
+            const result = await api(base + endpoint, fields);
+            if (!activeView(epoch, base)) return;
+            $(`#${id}-form`).reset();
+            const link = document.createElement('a');
+            link.href = result.url;
+            link.textContent = `Open ${label}`;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            $(`#${id}-result`).append(result.message + ' ', link);
+        });
+    };
+    bindInstaller('wordpress-app', 'wordpress', 'WordPress administration');
+    bindInstaller('easy-web', 'easy-web', 'Easy Web administration');
+    bindInstaller('classicpress', 'classicpress', 'ClassicPress administration');
 }
 
 async function preferencesView(epoch) {
