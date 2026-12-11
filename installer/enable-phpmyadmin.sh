@@ -40,7 +40,13 @@ if [[ -f $STATE && -z $EXPECTED ]]; then
 fi
 
 if [[ $ID == amzn ]]; then
- dnf install -y php8.3-mbstring php8.3-xml php8.3-sodium gnupg2 xz curl
+ # Amazon Linux ships curl-minimal and gnupg2-minimal; installing the full
+ # curl or gnupg2 packages conflicts with them, so only add what is missing.
+ dnf install -y php8.3-mbstring php8.3-xml
+ dnf install -y php8.3-sodium || echo 'PHP sodium is unavailable; phpMyAdmin uses its bundled fallback.' >&2
+ command -v curl >/dev/null || dnf install -y curl-minimal
+ command -v gpg >/dev/null || dnf install -y gnupg2-minimal
+ command -v xz >/dev/null || dnf install -y xz
 else
  DEBIAN_FRONTEND=noninteractive apt-get install -y php8.3-mbstring php8.3-xml gnupg xz-utils curl
 fi
