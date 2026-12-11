@@ -75,14 +75,17 @@ if grep -q -- '-----BEGIN PGP' "$keyring"; then
  keyring="$work/phpmyadmin.gpg"
 fi
 if command -v gpgv >/dev/null; then
- status=$(gpgv --keyring "$keyring" --status-fd 1 "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>/dev/null || true)
+ status=$(gpgv --keyring "$keyring" --status-fd 1 "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>"$work/gpg.log" || true)
 else
  # gnupg2-minimal ships gpg without gpgv or gpg-agent; verifying needs neither.
  status=$(gpg --batch --no-autostart --no-default-keyring --keyring "$keyring" --trust-model always \
-  --status-fd 1 --verify "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>/dev/null || true)
+  --status-fd 1 --verify "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>"$work/gpg.log" || true)
 fi
 if ! grep -q '^\[GNUPG:\] VALIDSIG' <<<"$status"; then
- echo 'The phpMyAdmin release signature did not verify.' >&2
+ echo 'The phpMyAdmin release signature did not verify. gpg reported:' >&2
+ printf '%s\n' "$status" >&2
+ grep -v 'preference for\|preferences for\|update your preferences\|re-distribute this key\|gpg-agent' "$work/gpg.log" >&2 || true
+ file -b "$work/phpmyadmin.keyring" "$work/release.tar.xz.asc" >&2 2>/dev/null || true
  exit 1
 fi
 echo "Verified $NAME.tar.xz (SHA-256 $actual)."
