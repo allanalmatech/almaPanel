@@ -78,7 +78,7 @@ if command -v gpgv >/dev/null; then
  status=$(gpgv --keyring "$keyring" --status-fd 1 "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>"$work/gpg.log" || true)
 else
  # gnupg2-minimal ships gpg without gpgv or gpg-agent; verifying needs neither.
- status=$(gpg --batch --no-autostart --no-default-keyring --keyring "$keyring" --trust-model always \
+ status=$(gpg --batch --no-autostart --no-default-keyring --keyring "$keyring" \
   --status-fd 1 --verify "$work/release.tar.xz.asc" "$work/release.tar.xz" 2>"$work/gpg.log" || true)
 fi
 if ! grep -q '^\[GNUPG:\] VALIDSIG' <<<"$status"; then
