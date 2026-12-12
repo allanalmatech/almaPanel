@@ -146,15 +146,17 @@ passwd_path=/etc/dovecot/almapanel/passwd
 for position in "${!files[@]}"; do
  if [[ -f ${files[position]} ]]; then cp -p -- "${files[position]}" "$stage/old-$position"; fi
 done
-dkim_overrides=()
+service_overrides=()
 if ((configured)); then
  cp -p /etc/postfix/main.cf "$stage/main.cf"
- # Replacing the submission definition below can drop service overrides.
- for setting in smtpd_milters milter_default_action; do
-  if entry=$(postconf -P "submission/inet/$setting" 2>/dev/null) && [[ -n $entry ]]; then
-   dkim_overrides+=("$entry")
-  fi
- done
+  # Replacing service definitions below must not drop managed Milter overrides.
+  for service in submission smtp; do
+   for setting in smtpd_milters milter_default_action; do
+    if entry=$(postconf -P "$service/inet/$setting" 2>/dev/null) && [[ -n $entry ]]; then
+     service_overrides+=("$entry")
+    fi
+   done
+  done
 else
  install -m 644 /dev/null "$stage/main.cf"
 fi
@@ -170,7 +172,7 @@ postconf -c "$stage" -M 'submission/inet=submission inet n - n - - smtpd'
 while IFS= read -r setting; do
  [[ -z $setting || $setting == \#* ]] || postconf -c "$stage" -P "submission/inet/$setting"
 done < "$ROOT/services/mail/postfix-submission.conf"
-for entry in "${dkim_overrides[@]}"; do
+for entry in "${service_overrides[@]}"; do
  postconf -c "$stage" -P "$entry"
 done
 sed -e "s/@UID@/$mail_uid/g" -e "s/@GID@/$mail_gid/g" -e "s/@LISTEN@/$imap_listen/g" \
@@ -205,7 +207,8 @@ for port in 25 587 993; do
  fi
 done
 systemctl enable dovecot.service postfix.service
-printf '{"hostname":"%s","uid":%s,"gid":%s,"listen":"%s","sieve":%s}\n' "$hostname" "$mail_uid" "$mail_gid" "$listen" "$sieve" > "$stage/profile.json"
+spam=$("$PANEL_PY" -I -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("spam") is True).lower())' "$state/profile.json" 2>/dev/null || echo false)
+printf '{"hostname":"%s","uid":%s,"gid":%s,"listen":"%s","sieve":%s,"spam":%s}\n' "$hostname" "$mail_uid" "$mail_gid" "$listen" "$sieve" "$spam" > "$stage/profile.json"
 mv -- "$stage/profile.json" "$state/profile.json"
 rm -f -- "$state/installing"
 echo "Mail services listening on $imap_listen on TCP 25, 587 and 993 for $hostname. See docs/MAIL.md to test delivery."

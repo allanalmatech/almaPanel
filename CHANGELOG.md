@@ -1,4 +1,12 @@
 # Changelog
+## 0.1.0-alpha.30 — managed spam filing
+
+- Add optional SpamAssassin classification for inbound SMTP on Amazon Linux 2023 and Ubuntu 24.04.
+- Remove sender-supplied almaPanel spam markers and add one trusted marker only after scanning.
+- Keep SMTP fail-open if the scanner is unavailable; messages are never rejected or deleted by this feature.
+- Let each hosting account move marked messages to a Spam folder before filters, forwarding and autoresponders run.
+- Add reversible `installer/enable-spam.sh enable|disable|status` administration.
+
 ## 0.1.0-alpha.1 — 2026-11-14
 Private evaluation source delivery; not an approved production release.
 

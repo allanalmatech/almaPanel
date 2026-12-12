@@ -25,7 +25,8 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Email Disk Usage | Available (alpha.17) | Cleanup actions planned |
 | Track Delivery | Available (alpha.17) | — |
 | Email Deliverability | Available (alpha.29) | MX, SPF, DMARC and active DKIM TXT checks; key management remains in the admin CLI; automated DNS publication pending |
-| Spam Filters, Configure Greylisting | Planned (A) | A spam filter service (for example rspamd) with per-account settings |
+| Spam Filters | Available (alpha.30) | Optional inbound SpamAssassin classification and per-account Spam-folder filing |
+| Configure Greylisting | Planned (A) | A measured SMTP deferral policy with allowlisting and delivery monitoring |
 | Email Routing | Available (alpha.27) | Local managed mail or remote delivery through public MX per domain |
 | Address Importer | Planned (A) | CSV import that reuses mailbox and forwarder validation |
 | Mailing Lists | Planned (C) | A list manager service and Postfix integration |

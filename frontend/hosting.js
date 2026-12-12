@@ -1486,13 +1486,14 @@ async function siteOptionsView(epoch, section) {
     await load();
 }
 
-// Email tools built on managed mail: routing, default addresses, autoresponders, filters, usage, tracking, deliverability.
+// Email tools built on managed mail: routing, spam handling, filters, usage, tracking and deliverability.
 const mailToolPages = {
     'email-routing': ['Email Routing', 'Choose whether each website domain receives mail on this server or at its public MX destination.'],
     'default-address': ['Default Address', 'Choose what happens to mail sent to addresses that do not exist in a domain.'],
     autoresponders: ['Autoresponders', 'Send an automatic reply, for example while you are away. Each sender gets at most one reply per interval.'],
     'email-filters': ['Email Filters', 'Sort, forward or discard incoming mail for one mailbox.'],
     'global-email-filters': ['Global Email Filters', 'Rules that run first for every mailbox in this account.'],
+    'spam-filters': ['Spam Filters', 'Choose what happens to messages classified as spam by the server.'],
     'email-disk-usage': ['Email Disk Usage', 'Storage used by each mailbox compared with its quota.'],
     'track-delivery': ['Track Delivery', 'Messages sent to or from your mail domains in the last 72 hours.'],
     'email-deliverability': ['Email Deliverability', 'Check the DNS records that help your mail reach inboxes.']
@@ -1528,9 +1529,13 @@ async function mailToolsView(epoch, tool) {
             : 'The server administrator needs to enable managed mail before this tool can be used.'}</p><a href="#mail">Open Email Accounts</a></section>`);
         return;
     }
-    const needsFilters = ['autoresponders', 'email-filters', 'global-email-filters'].includes(tool);
+    const needsFilters = ['autoresponders', 'email-filters', 'global-email-filters', 'spam-filters'].includes(tool);
     if (needsFilters && !data.filters_available) {
-        view(title, description, '<section class="panel"><p>Autoresponders and filters need the mail filter plugin. Ask the server administrator to re-run <code>installer/enable-mail.sh</code>.</p></section>');
+        view(title, description, '<section class="panel"><p>This tool needs the mail filter plugin. Ask the server administrator to re-run <code>installer/enable-mail.sh</code>.</p></section>');
+        return;
+    }
+    if (tool === 'spam-filters' && !data.spam_available) {
+        view(title, description, '<section class="panel"><p>The server administrator needs to run <code>installer/enable-spam.sh enable</code> before spam classification can be used.</p></section>');
         return;
     }
     const send = async body => {
@@ -1539,7 +1544,14 @@ async function mailToolsView(epoch, tool) {
         if (activeView(epoch, base)) await route();
     };
     const mailboxOptions = data.mailboxes.map(email => `<option>${esc(email)}</option>`).join('');
-    if (tool === 'email-routing') {
+    if (tool === 'spam-filters') {
+        view(title, description, `<section class="panel"><form id="spam-form"><h2>Incoming spam</h2>
+            <label class="file-check"><input type="radio" name="enabled" value="true"${data.spam_filter ? ' checked' : ''}> Move marked messages to the Spam folder (recommended)</label>
+            <label class="file-check"><input type="radio" name="enabled" value="false"${data.spam_filter ? '' : ' checked'}> Leave marked messages in the inbox</label>
+            <button type="submit">Save spam handling</button></form>
+            <p class="note">The server controls classification. Messages are not rejected or deleted. This setting applies to local mailboxes; external forwarders cannot be filed into a folder.</p></section>`);
+        form('#spam-form', async fields => send({action: 'spam', enabled: fields.enabled === 'true'}));
+    } else if (tool === 'email-routing') {
         const rows = data.website_domains.map((host, index) => {
             const local = data.domains.includes(host);
             const used = data.mailboxes.some(email => email.endsWith('@' + host)) || data.forwarders.some(email => email.endsWith('@' + host));

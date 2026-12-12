@@ -38,7 +38,32 @@ On EC2, public outbound TCP 25 requires AWS approval for direct delivery.
 This adapter sends directly through Postfix. An authenticated relay needs
 separate configuration and verification. Configure SPF, DKIM signing and
 DMARC before evaluating public delivery. Automatic DNS publication and DMARC management,
-spam filtering, webmail and public delivery acceptance are open items.
+greylisting, webmail and public delivery acceptance are open items.
+
+## Spam filtering
+
+Alpha.30 can install the operating system's signed SpamAssassin package and an
+almaPanel inbound Milter:
+
+```bash
+sudo bash installer/enable-spam.sh enable
+sudo bash installer/enable-spam.sh status
+```
+
+The scanner listens only on `127.0.0.1:1783`; its Milter socket is private to
+Postfix. It scans inbound port 25 only, removes sender-supplied
+`X-AlmaPanel-Spam` headers, and adds `X-AlmaPanel-Spam: Yes` for messages that
+SpamAssassin classifies as spam. SMTP is fail-open: a scanner outage delivers
+unclassified mail rather than rejecting it. The feature never rejects or
+deletes a message and does not change authenticated submission or DKIM signing.
+
+Each account can choose Spam Filters in the dashboard to move trusted marked
+messages to its local mailboxes' `Spam` folders. This generated rule runs before
+custom filters and autoresponders. External forwarders do not pass through a
+local mailbox and therefore cannot be filed into a folder. Threshold controls,
+training, allow/block lists and greylisting remain outside this release. Disable
+the integration with `sudo bash installer/enable-spam.sh disable`; installed
+packages and existing Spam folders are retained.
 
 ## Autoresponders and filters
 

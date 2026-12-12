@@ -334,14 +334,14 @@ def mail(db, user, account, method, body, ip, env=None):
         return c.rpc(f'mail.{tool}', name=account['name'], domain=query.get('domain', [None])[0],
                      query=query.get('query', [''])[0])
     action = allowed(body, {'domain', 'create', 'password', 'quota', 'state', 'retire', 'restore',
-                            'forward', 'unforward', 'default', 'autoresponder', 'filters'})
-    if action in ('default', 'autoresponder', 'filters'):
+                            'forward', 'unforward', 'default', 'autoresponder', 'filters', 'spam'})
+    if action in ('default', 'autoresponder', 'filters', 'spam'):
         if action == 'default':
             host = c.domain(body.get('domain'))
             find_domain(db, account, host)
         result = c.rpc(f'mail.{action}', name=account['name'], domain=body.get('domain'), address=body.get('address'),
                        target=body.get('target'), settings=body.get('settings'), scope=body.get('scope'),
-                       rules=body.get('rules'))
+                        rules=body.get('rules'), enabled=body.get('enabled'))
         c.audit(db, user['id'], f'mail.{action}', account['id'], ip)
         return result
     if action == 'domain':

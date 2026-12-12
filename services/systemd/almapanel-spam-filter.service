@@ -1,0 +1,27 @@
+# Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
+[Unit]
+Description=almaPanel inbound SpamAssassin Milter
+Requires=almapanel-spamd.service
+PartOf=almapanel-spamd.service
+After=almapanel-spamd.service
+Before=postfix.service
+
+[Service]
+User=almapanel-spam
+Group=postfix
+SupplementaryGroups=almapanel-spam
+RuntimeDirectory=almapanel-spam
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecStart=/usr/bin/python3 -I /etc/almapanel-spam/filter.py
+Restart=on-failure
+LimitCORE=0
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

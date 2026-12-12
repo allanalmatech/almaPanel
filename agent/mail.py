@@ -40,7 +40,7 @@ def profile():
     if listen not in ('loopback', 'public'):
         raise ValueError('Invalid mail listener setting.')
     return {'hostname': domain(item['hostname']), 'uid': uid, 'gid': gid, 'listen': listen,
-            'sieve': item.get('sieve') is True}
+            'sieve': item.get('sieve') is True, 'spam': item.get('spam') is True}
 
 
 def inventory(meta, settings):
@@ -177,7 +177,8 @@ def scripts(account, state):
     result = {}
     for email, item in state.get('mailboxes', {}).items():
         active = not item.get('retired')
-        result[email] = mail_rules.script(global_rules, filters.get(email, []), responders.get(email)) if active else None
+        result[email] = mail_rules.script(global_rules, filters.get(email, []), responders.get(email),
+                                          state.get('spam_filter') is True) if active else None
     return result
 
 
@@ -212,6 +213,8 @@ def tool_state(meta, settings):
     state = meta.get('mail', {})
     global_rules, filters, responders = mail_filters(state)
     return {'available': settings is not None, 'filters_available': bool(settings and settings.get('sieve')),
+            'spam_available': bool(settings and settings.get('sieve') and settings.get('spam')),
+            'spam_filter': state.get('spam_filter') is True,
             'hostname': settings['hostname'] if settings else None,
             'website_domains': sorted(domain(host) for host in meta.get('domains', [])
                                       if not settings or host != settings['hostname']),
@@ -306,7 +309,7 @@ def manage(operation, account, data, args, run, atomic, persist):
         report = mail_rules.deliverability(host, settings['hostname'], answers)
         report['checks'].append(dkim_status.check(host, run))
         return report
-    if action in ('autoresponder', 'filters'):
+    if action in ('autoresponder', 'filters', 'spam'):
         if action == 'autoresponder':
             email = address(args.get('address'))
             if email not in state['mailboxes'] or state['mailboxes'][email].get('retired'):
@@ -318,7 +321,7 @@ def manage(operation, account, data, args, run, atomic, persist):
             else:
                 responders[email] = value
             affected = {email}
-        else:
+        elif action == 'filters':
             scope = args.get('scope')
             value = mail_rules.rules(args.get('rules'), local)
             if scope == 'account':
@@ -330,11 +333,20 @@ def manage(operation, account, data, args, run, atomic, persist):
                     raise ValueError('Choose an active mailbox in this account.')
                 state.setdefault('filters', {})[email] = value
                 affected = {email}
+        else:
+            if not settings.get('spam'):
+                raise ValueError('The server administrator needs to enable managed spam filtering.')
+            if type(args.get('enabled')) is not bool:
+                raise ValueError('Choose whether marked spam should move to the Spam folder.')
+            state['spam_filter'] = args['enabled']
+            affected = None
         # Compile before saving, so an invalid script never replaces a working one.
         planned = prepare_scripts(account, state, settings, run, only=affected)
         persist(updated)
         write_scripts(account, planned, settings)
-        return {'message': 'Autoresponder saved.' if action == 'autoresponder' else 'Email filters saved.'}
+        messages = {'autoresponder': 'Autoresponder saved.', 'filters': 'Email filters saved.',
+                    'spam': 'Spam handling saved.'}
+        return {'message': messages[action]}
     if action == 'default':
         host = domain(args.get('domain'))
         if host not in state['domains']:

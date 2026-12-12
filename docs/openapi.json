@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "almaPanel API",
-    "version": "0.1.0-alpha.29",
+    "version": "0.1.0-alpha.30",
     "description": "Copyright 2026 Alma Tech Labs Inc. Hosting evaluation for Ubuntu 24.04 and Amazon Linux 2023.",
     "contact": {
       "name": "Alma Tech Labs Inc.",
@@ -5369,7 +5369,7 @@
                 "deliverability"
               ]
             },
-            "description": "Omit for the mailbox list. rules: website-domain routing, defaults, filters and autoresponders; usage: mailbox sizes; track: last 72 hours of deliveries; deliverability: MX, SPF and DMARC checks."
+            "description": "Omit for the mailbox list. rules: website-domain routing, defaults, spam filing, filters and autoresponders; usage: mailbox sizes; track: last 72 hours of deliveries; deliverability: MX, SPF, DKIM and DMARC checks."
           },
           {
             "name": "domain",
@@ -5453,7 +5453,8 @@
                       "unforward",
                       "default",
                       "autoresponder",
-                      "filters"
+                      "filters",
+                      "spam"
                     ]
                   },
                   "domain": {

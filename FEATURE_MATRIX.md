@@ -78,12 +78,12 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Email Filters | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Email Deliverability | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Address Importer | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Spam Filters | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Spam Filters | Email | Available (alpha.30) | Inbound-only SpamAssassin marker plus per-account generated Sieve filing | Unit, Sieve delivery, Milter and installed-service acceptance | Ubuntu 24.04 / AL2023 | No rejection, training, tenant thresholds or external-forwarder filing |
 | Encryption | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Calendars and Contacts | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Webmail | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Mailbox migration | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Postfix Dovecot Rspamd integration | Email | Partial | Postfix SMTP, Dovecot SASL, LMTP and IMAP | Dovecot/Postfix config parsed locally | Ubuntu 24.04 / AL2023 target | Real service delivery acceptance and Rspamd pending |
+| Postfix, Dovecot and spam integration | Email | Partial | Postfix SMTP, Dovecot SASL/LMTP/IMAP and optional SpamAssassin | Config, generated Sieve and AL2023 service acceptance | Ubuntu 24.04 / AL2023 | Public delivery remains gated by network and DNS setup |
 | Visitors | Metrics | Partial | Recent Nginx request sample | Local Nginx validation | Ubuntu 24.04 / AL2023 | No visitor analytics or long-term aggregates |
 | Errors | Metrics | Partial | Nginx response statuses and PHP-FPM log tail | Local renderer tests | Ubuntu 24.04 / AL2023 | No centralized log aggregation |
 | Bandwidth | Metrics | Partial | Recent byte counts from managed Nginx log | Local renderer tests | Ubuntu 24.04 / AL2023 | No monthly quota or billing meter |

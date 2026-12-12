@@ -63,7 +63,7 @@ with (updater.STATE / "lock").open("w") as lock:
         raise SystemExit(f"almaPanel update stopped. {error}") from None
 PY
 if [[ $SOURCE != /opt/almapanel ]]; then
- for helper in updater.py update.sh healthcheck.sh backup.sh enable-databases.sh enable-dns.sh enable-domain-verification.sh enable-site-tls.sh enable-sftp.sh enable-mail.sh mail-dkim.sh mail_dkim.py renew-site-tls.sh enable-offsite-backup.sh backup_stream.py offsite_database.py offsite_dns.py offsite_backup.py; do
+ for helper in updater.py update.sh healthcheck.sh backup.sh enable-databases.sh enable-dns.sh enable-domain-verification.sh enable-site-tls.sh enable-sftp.sh enable-mail.sh enable-spam.sh mail_spam.py mail-dkim.sh mail_dkim.py renew-site-tls.sh enable-offsite-backup.sh backup_stream.py offsite_database.py offsite_dns.py offsite_backup.py; do
   install -m 644 "$SOURCE/installer/$helper" "/opt/almapanel/installer/$helper"
  done
  install -m 644 "$SOURCE"/services/systemd/almapanel-site-tls.{timer,service} /opt/almapanel/services/systemd/
@@ -72,8 +72,10 @@ if [[ $SOURCE != /opt/almapanel ]]; then
  install -m 644 "$SOURCE/services/systemd/almapanel-sftp.service" /opt/almapanel/services/systemd/
  install -m 644 "$SOURCE"/services/systemd/almapanel-offsite-backup.{timer,service} /opt/almapanel/services/systemd/
  install -m 644 "$SOURCE/services/mail/"{dovecot-alma,dovecot-sieve,postfix-main,postfix-submission}.conf /opt/almapanel/services/mail/
- install -m 644 "$SOURCE/services/mail/dkim-guard.py" /opt/almapanel/services/mail/
- install -m 644 "$SOURCE/services/systemd/"almapanel-dkim{,-guard}.service /opt/almapanel/services/systemd/
+  install -m 644 "$SOURCE/services/mail/dkim-guard.py" /opt/almapanel/services/mail/
+  install -m 644 "$SOURCE/services/mail/spam-filter.py" /opt/almapanel/services/mail/
+  install -m 644 "$SOURCE/services/systemd/"almapanel-dkim{,-guard}.service /opt/almapanel/services/systemd/
+  install -m 644 "$SOURCE/services/systemd/"almapanel-spam{d,-filter}.service /opt/almapanel/services/systemd/
  install -m 644 "$SOURCE/docs/"{HOSTING,MAIL,UPDATES,BACKUPS}.md /opt/almapanel/docs/
 fi
 sed "s@^ExecStart=/usr/bin/python3 @ExecStart=$PANEL_PY @" \

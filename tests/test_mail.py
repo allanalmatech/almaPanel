@@ -80,6 +80,19 @@ class MailRegistry(unittest.TestCase):
         self.assertEqual(state['website_domains'], ['example.com', 'remote.example.com'])
         self.assertEqual(state['domains'], ['example.com'])
 
+    def test_spam_filing_requires_capability_and_persists_boolean(self):
+        self.settings.update(sieve=True, spam=True)
+        self.request('spam', enabled=True)
+        self.assertTrue(self.data['hosting']['mail']['spam_filter'])
+        state = self.request('rules')
+        self.assertTrue(state['spam_available'])
+        self.assertTrue(state['spam_filter'])
+        with self.assertRaisesRegex(ValueError, 'Choose whether'):
+            self.request('spam', enabled='true')
+        self.settings['spam'] = False
+        with self.assertRaisesRegex(ValueError, 'administrator'):
+            self.request('spam', enabled=False)
+
 
 class MailConfiguration(unittest.TestCase):
     def test_validation_failure_restores_all_maps_without_saving_registry(self):
@@ -130,3 +143,13 @@ class MailAPI(unittest.TestCase):
             self.assertEqual(self.request(f'/api/accounts/{account}/mail',
                                          {'action': 'domain', 'domain': 'example.com', 'enabled': True})['status'], 409)
             call.assert_not_called()
+
+    def test_tenant_can_set_account_spam_filing(self):
+        self.setup_admin()
+        account = self.seed_account('hosting', 1, self.package())
+        self.login('hosting')
+        with patch.object(c, 'rpc', return_value={'message': 'Spam handling saved.'}) as call:
+            response = self.request(f'/api/accounts/{account}/mail', {'action': 'spam', 'enabled': True})
+        self.assertEqual(response['status'], 200)
+        call.assert_called_once_with('mail.spam', name='hosting', domain=None, address=None, target=None,
+                                     settings=None, scope=None, rules=None, enabled=True)

@@ -745,7 +745,8 @@ with tempfile.TemporaryDirectory() as temp:
             assert option_posts[-1]['values'] == {'compress': True}
             # Email tools read ?tool= views and post default, autoresponder and filter changes.
             mail_posts = []
-            mail_state = {'available': True, 'filters_available': True, 'hostname': 'mail.example.com',
+            mail_state = {'available': True, 'filters_available': True, 'spam_available': True,
+                          'spam_filter': False, 'hostname': 'mail.example.com',
                           'website_domains': ['empty.example.com', 'example.com', 'remote.example.com'],
                           'domains': ['empty.example.com', 'example.com'], 'defaults': {}, 'mailboxes': ['me@example.com'],
                           'forwarders': [], 'global_filters': [], 'filters': {}, 'autoresponders': {}}
@@ -772,6 +773,8 @@ with tempfile.TemporaryDirectory() as temp:
                             mail_state['domains'].append(body['domain'])
                         else:
                             mail_state['domains'].remove(body['domain'])
+                    elif body['action'] == 'spam':
+                        mail_state['spam_filter'] = body['enabled']
                     route.fulfill(json={'message': 'Mail saved.'})
                 elif 'tool=usage' in url:
                     route.fulfill(json={'mailboxes': [{'address': 'me@example.com', 'quota_mib': 10, 'enabled': True, 'bytes': 2621440}]})
@@ -835,6 +838,11 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_role('button', name='Add filter').click()
             page.get_by_role('cell', name='Discard the message', exact=True).wait_for()
             assert mail_posts[-1]['scope'] == 'account' and mail_posts[-1]['rules'][0]['target'] is None
+            open_tool('spam-filters')
+            page.get_by_role('radio', name='Move marked messages', exact=False).check()
+            page.get_by_role('button', name='Save spam handling').click()
+            page.get_by_text('Mail saved.', exact=True).wait_for()
+            assert mail_posts[-1] == {'action': 'spam', 'enabled': True}
             open_tool('email-disk-usage')
             page.get_by_role('progressbar', name='me@example.com storage used').wait_for()
             page.get_by_role('cell', name='2.5 MiB', exact=True).wait_for()

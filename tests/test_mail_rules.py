@@ -74,6 +74,12 @@ class Compile(unittest.TestCase):
     def test_no_rules_no_script(self):
         self.assertIsNone(mail_rules.script([], [], None))
 
+    def test_spam_rule_is_fixed_and_runs_first(self):
+        content = mail_rules.script([mail_rules.rules([rule(action='forward', target='a@example.com')], address)[0]],
+                                    [], None, spam=True)
+        self.assertLess(content.index('X-AlmaPanel-Spam'), content.index('# Rule'))
+        self.assertIn('fileinto :create "Spam"; stop;', content)
+
 
 LDA = next((path for path in ('/usr/lib/dovecot/dovecot-lda', '/usr/libexec/dovecot/dovecot-lda') if Path(path).is_file()), None)
 
@@ -115,8 +121,8 @@ class RealDelivery(unittest.TestCase):
             os.chown(self.vmail, self.uid, self.gid)
             mail_rules.write_script('shop', 'me@example.com', content, self.uid, self.gid)
 
-    def deliver(self, sender, subject, body='Hello'):
-        message = f'From: {sender}\nTo: me@example.com\nSubject: {subject}\nMessage-ID: <{subject.replace(" ", "")}@test>\n\n{body}\n'
+    def deliver(self, sender, subject, body='Hello', headers=''):
+        message = f'From: {sender}\nTo: me@example.com\nSubject: {subject}\nMessage-ID: <{subject.replace(" ", "")}@test>\n{headers}\n{body}\n'
         # Run as the mailbox owner with its home, as a local delivery would after the user lookup.
         result = subprocess.run([LDA, '-c', str(self.root / 'dovecot.conf'), '-f', sender, '-a', 'me@example.com'],
                                 input=message, text=True, capture_output=True, user=self.uid, group=self.gid,
@@ -162,6 +168,15 @@ class RealDelivery(unittest.TestCase):
         self.assertFalse((self.home / mail_rules.SCRIPT_NAME).exists())
         self.deliver('a@b.example', 'invoice again')
         self.assertEqual(len(self.folder()), 1)
+
+    def test_marked_spam_is_filed_before_filters_and_autoresponder(self):
+        content = mail_rules.script(
+            mail_rules.rules([rule(action='forward', target='assistant@example.org')], address), [],
+            mail_rules.autoresponder({'subject': 'Away', 'body': 'Back soon'}, 'me@example.com'), spam=True)
+        self.install(content)
+        self.deliver('sender@example.net', 'Spam test', headers='X-AlmaPanel-Spam: Yes\n')
+        self.assertEqual(len(self.folder('Spam')), 1)
+        self.assertEqual(list(self.outbox.iterdir()), [])
 
 
 class ScriptFiles(unittest.TestCase):

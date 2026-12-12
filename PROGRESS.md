@@ -508,3 +508,13 @@ remote domains are absent from that map, so delivery follows public MX records.
   and changes to existing active DKIM records are rejected.
 - Email Deliverability compares the active selector’s public key with DNS.
   Public delivery and automatic record publication remain open.
+
+## 2026-12-12 · 0.1.0-alpha.30 managed spam filing
+
+- Added optional distro-native SpamAssassin scanning on a private loopback
+  service and an inbound-only Postfix Milter. The Milter removes forged managed
+  headers, leaves authenticated DKIM submission unchanged and fails open.
+- Added account-controlled generated Sieve filing into Spam before custom
+  filters, forwarding and autoresponders. Messages are not rejected or deleted.
+- Added reversible installation, service isolation, unit/Sieve/browser coverage
+  and Amazon Linux installed-service acceptance.

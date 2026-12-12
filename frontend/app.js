@@ -33,7 +33,7 @@ const catalog=[
         ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','soon-mailing-lists',7,'Run discussion and announcement lists',SOON],
         ['Track Delivery','track-delivery',4,'Follow messages through the mail server'],['Global Email Filters','global-email-filters',11,'Filter mail for every address in the account'],
         ['Email Filters','email-filters',11,'Sort or discard mail for one address'],['Email Deliverability','email-deliverability',11,'Check MX, SPF, DKIM and DMARC records'],
-        ['Address Importer','soon-address-importer',8,'Create many addresses or forwarders from a file',SOON],['Spam Filters','soon-spam-filters',11,'Score and filter unwanted mail',SOON],
+        ['Address Importer','soon-address-importer',8,'Create many addresses or forwarders from a file',SOON],['Spam Filters','spam-filters',11,'Move server-classified spam out of the inbox'],
         ['Encryption','soon-encryption',3,'Manage keys for encrypted mail',SOON],['Challenge-Response Filter','soon-challenge-response',11,'Hold mail from unknown senders until they confirm',SOON],
         ['Configure Greylisting','soon-greylisting',14,'Delay first-time senders to reduce spam',SOON],['Email Disk Usage','email-disk-usage',4,'See storage used by each mailbox']]},
     {label:'Files',tools:[['File Manager','files',0,'Browse, upload and edit website files'],['Images','files',0,'Resize and convert pictures from the file list'],
@@ -157,7 +157,7 @@ if(standalone){const id=Number(params.get('account')),target=accounts.find(a=>a.
 if(page==='filemanager'){if(params.has('path'))currentPath=params.get('path');await fileManagerView(epoch);}else await fileEditorPage(epoch,params);return;}
 if(page==='dashboard'){dashboard();return;}
 if(page.startsWith('soon-')){const tool=findTool(requested);if(!tool)throw Error('Tool not found.');const entry=catalog.flatMap(g=>g.tools).find(t=>t[1]===requested);view(tool.title,entry[3],`<section class="panel"><p><span class="badge">Planned</span> This tool is not available in this release yet.</p><p>It is on the almaPanel roadmap in the ${esc(tool.group)} group. Feature Availability lists what each release includes.</p><a href="#availability">Open Feature Availability</a> · <a href="#dashboard">Back to the dashboard</a></section>`);return;}
-if(['email-routing','default-address','autoresponders','email-filters','global-email-filters','email-disk-usage','track-delivery','email-deliverability'].includes(page)){await mailToolsView(epoch,page);return;}
+if(['email-routing','default-address','autoresponders','email-filters','global-email-filters','spam-filters','email-disk-usage','track-delivery','email-deliverability'].includes(page)){await mailToolsView(epoch,page);return;}
 if(page==='indexes'||page==='error-pages'||page==='mime-types'||page==='hotlink'||page==='optimize'){await siteOptionsView(epoch,{'indexes':'indexes','error-pages':'error_pages','mime-types':'mime','hotlink':'hotlink','optimize':'optimize'}[page]);return;}
 if(page==='about'){view('About almaPanel','Powerful Hosting. Simple Management.',`<section class="panel"><h2>Developed and owned by Alma Tech Labs Inc.</h2><p>Linux hosting control panel · Linux edition</p><p><a href="https://almatechconsults.com">almatechconsults.com</a><br><a href="mailto:almatechuganda@gmail.com">almatechuganda@gmail.com</a><br><a href="tel:+256700868939">+256 700 868 939</a><br><a href="tel:+256702448951">+256 702 448 951</a></p><p>Original branding, artwork and implementation.</p><p>Licensing is pending owner approval. © 2026 Alma Tech Labs Inc. All Rights Reserved.</p></section>`);return;}
 if(page==='availability'){
@@ -167,12 +167,12 @@ if(page==='availability'){
         ['Domains', 'Document roots, aliases, redirects and DNS verification', 'Tenant additions require a TXT record'],
         ['Databases', 'MariaDB and PostgreSQL provisioning, import and export', 'Enable each engine on the server'],
         ['SSL/TLS and DNS', 'Certificate upload, ACME, renewal and forward zones', 'Public DNS and optional Certbot/BIND setup'],
-        ['Email', 'Mailboxes, mail quotas and forwarders', 'Requires optional Postfix and Dovecot setup'],
+        ['Email', 'Mailboxes, quotas, forwarders, filters, autoresponders and optional spam filing', 'Requires optional Postfix and Dovecot setup'],
         ['Transfer', 'Key-only SFTP', 'Enable the separate SFTP listener first'],
         ['Software', 'WordPress, Easy Web, ClassicPress, public Git staging, PHP settings and PHP jobs', 'CMS installs require HTTPS and an empty MariaDB database'],
         ['Security', 'TOTP, API tokens, directory passwords and website IP rules', 'Directory passwords require HTTPS and a dedicated document root'],
         ['Backups', 'Manual and scheduled website ZIPs with restore', 'SQL exports are separate'],
-        ['Planned', 'Tiles marked Planned on the dashboard, including FTP, Web Disk, mail filters and autoresponders, Node.js and Python apps, and PHP versions', 'See the repository feature matrix and roadmap']
+        ['Planned', 'Tiles marked Planned on the dashboard, including FTP, Web Disk, greylisting, Node.js and Python apps, and PHP versions', 'See the repository feature matrix and roadmap']
     ].map(row=>row.map(esc))));
     return;
 }

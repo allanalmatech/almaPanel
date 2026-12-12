@@ -111,13 +111,13 @@ Legend: [ ] not started; [~] in progress; [x] completed **local subtask**. No fu
 - [ ] Email Filters
 - [ ] Email Deliverability
 - [ ] Address Importer
-- [ ] Spam Filters
+- [x] Spam Filters: inbound SpamAssassin marker and per-account Spam-folder filing (alpha.30).
 - [ ] Encryption
 - [ ] Calendars and Contacts
 - [ ] Webmail
 - [ ] Mailbox migration
 - [~] Postfix and Dovecot setup. Validate local SMTP/IMAP and public delivery on the target host.
-- [ ] Rspamd spam filtering and mail signing.
+- [~] SpamAssassin filtering and managed DKIM signing are available; public delivery acceptance remains gated by network and DNS setup.
 
 ### Metrics
 - [ ] Visitors
