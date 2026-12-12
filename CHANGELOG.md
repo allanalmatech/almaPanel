@@ -80,6 +80,12 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.28 — managed DKIM signing
+
+- Add a server-admin tool for generating, publishing, activating, rotating and disabling DKIM selectors per local mail domain.
+- Sign authenticated SMTP submission and require the visible `From` address to match the authenticated mailbox while signing is enabled.
+- Preserve the DKIM hooks when refreshing mail certificates. Enable signing explicitly with `installer/mail-dkim.sh`; see `docs/MAIL.md`.
+
 ## 0.1.0-alpha.27 — per-domain email routing
 
 - Add a dedicated Email Routing tool for local or public-MX delivery per domain.

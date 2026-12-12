@@ -146,8 +146,15 @@ passwd_path=/etc/dovecot/almapanel/passwd
 for position in "${!files[@]}"; do
  if [[ -f ${files[position]} ]]; then cp -p -- "${files[position]}" "$stage/old-$position"; fi
 done
+dkim_overrides=()
 if ((configured)); then
  cp -p /etc/postfix/main.cf "$stage/main.cf"
+ # Replacing the submission definition below can drop service overrides.
+ for setting in smtpd_milters milter_default_action; do
+  if entry=$(postconf -P "submission/inet/$setting" 2>/dev/null) && [[ -n $entry ]]; then
+   dkim_overrides+=("$entry")
+  fi
+ done
 else
  install -m 644 /dev/null "$stage/main.cf"
 fi
@@ -163,6 +170,9 @@ postconf -c "$stage" -M 'submission/inet=submission inet n - n - - smtpd'
 while IFS= read -r setting; do
  [[ -z $setting || $setting == \#* ]] || postconf -c "$stage" -P "submission/inet/$setting"
 done < "$ROOT/services/mail/postfix-submission.conf"
+for entry in "${dkim_overrides[@]}"; do
+ postconf -c "$stage" -P "$entry"
+done
 sed -e "s/@UID@/$mail_uid/g" -e "s/@GID@/$mail_gid/g" -e "s/@LISTEN@/$imap_listen/g" \
  "$ROOT/services/mail/dovecot-alma.conf" > "$stage/dovecot.conf"
 if [[ $sieve == true ]]; then

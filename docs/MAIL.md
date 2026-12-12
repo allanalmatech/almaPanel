@@ -37,7 +37,7 @@ firewall separately.
 On EC2, public outbound TCP 25 requires AWS approval for direct delivery.
 This adapter sends directly through Postfix. An authenticated relay needs
 separate configuration and verification. Configure SPF, DKIM signing and
-DMARC before evaluating public delivery. Automatic DKIM and DMARC management,
+DMARC before evaluating public delivery. Automatic DNS publication and DMARC management,
 spam filtering, webmail and public delivery acceptance are open items.
 
 ## Autoresponders and filters
@@ -64,8 +64,54 @@ per mailbox and four redirects per message.
 
 Track Delivery reads the last 72 hours of Postfix messages from the system
 journal and shows only messages to or from the account's mail domains.
-Email Deliverability checks MX, SPF and DMARC with `dig` and suggests records;
-DKIM signing is not configured by almaPanel yet.
+Email Deliverability checks MX, SPF and DMARC with `dig` and suggests records.
+The server administrator manages DKIM separately.
+
+## Sign authenticated mail with DKIM
+
+Install OpenDKIM and `dig`: `sudo dnf install opendkim bind-utils` on Amazon
+Linux 2023, or `sudo apt install opendkim dnsutils` on Ubuntu 24.04. almaPanel
+runs its own signer; it does not use the distribution's `opendkim.service` or
+replace an existing Postfix Milter configuration. Loopback acceptance has
+been run on Amazon Linux 2023.
+
+For a domain already configured for Local mail, stage a key with a new
+selector, such as `alma2026a`:
+
+```bash
+sudo bash installer/mail-dkim.sh generate example.com alma2026a
+```
+
+Publish the printed TXT name and value at your DNS provider. A 2048-bit
+RSA key needs more than 255 characters; if necessary, split the value into
+multiple strings **in one TXT record**. Inspect the public record before
+activating. Activation proceeds only when the server resolver sees the
+matching DKIM record, so allow time for DNS and negative caches to expire.
+
+```bash
+dig +short TXT alma2026a._domainkey.example.com
+sudo bash installer/mail-dkim.sh activate example.com alma2026a
+sudo bash installer/mail-dkim.sh status
+```
+
+`show DOMAIN SELECTOR` reprints the public TXT record. `status` shows the
+configured active selector per domain. Send a message via port 587 to an
+independent mailbox and check for `dkim=pass` for your domain and selector.
+While any selector is active, messages submitted on port 587 must have a
+single visible `From` address matching the authenticated mailbox; ordinary
+display names are supported. A signer or policy service outage temporarily
+defers submission. This does not sign port 25, forwards, or Sieve replies.
+
+For rotation, generate and publish a fresh selector, then activate it. Keep
+the old TXT record through your mail queue lifetime and relevant DNS TTLs
+(for example, at least a week when using the default Postfix queue lifetime).
+Reactivate the old selector during that overlap if you need to roll back.
+Use `disable DOMAIN` to stop signing for a domain, including before moving
+it to another mail provider. The last disable detaches both submission
+filters. Keep `/etc/almapanel-dkim` in a separate encrypted administrative
+backup; its `.pem` files are private signing keys and are not included in
+the standard panel backup. Use `journalctl -u almapanel-dkim -u almapanel-dkim-guard`
+to diagnose activation or submission problems.
 
 ## Use Email Accounts
 
@@ -88,8 +134,8 @@ records. Archive every mailbox and remove every forwarder before switching a
 domain to Remote; stored mailbox files are retained for restoration.
 
 Port 25 rejects unauthenticated relaying. Authenticated submission checks
-the envelope sender against the mailbox address. Message header enforcement
-and signing are separate. Forwarders follow normal SMTP delivery and relay
+the envelope sender against the mailbox address. With DKIM enabled it also
+checks the visible From address. Forwarders follow normal SMTP delivery and relay
 connectivity requirements. External forwarding may fail DMARC at the
 destination without a forwarding-aware mail policy.
 Website applications should use authenticated SMTP submission. The system

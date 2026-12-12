@@ -22,7 +22,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Email Filters / Global Email Filters | Email | Implemented locally | Generated Sieve: move, forward a copy or discard on From, To, Subject or any | Real Dovecot delivery and hostile-text compile tests | Ubuntu 24.04 / AL2023 | 25 rules, 5 forwards per mailbox |
 | Email Disk Usage | Email | Implemented locally | Mailbox Maildir sizes without following links | Unit tests | Ubuntu 24.04 / AL2023 | No cleanup actions yet |
 | Track Delivery | Email | Implemented locally | Postfix journal, 72 hours, account domains only | Parser tests with sample logs | Ubuntu 24.04 / AL2023 | Journal retention limits history |
-| Email Deliverability | Email | Implemented locally | MX, SPF and DMARC checks with suggested records | Unit tests | Ubuntu 24.04 / AL2023 | DKIM signing planned |
+| Email Deliverability | Email | Implemented locally | MX, SPF and DMARC checks; optional per-domain DKIM signing via admin CLI | Unit tests; AL2023 loopback DKIM | Ubuntu 24.04 / AL2023 | Public delivery and automatic DNS publication pending |
 | Indexes | Advanced | Implemented locally | Per-folder Nginx autoindex; hidden files and scripts keep their deny and PHP rules | Unit tests and a real Nginx server over HTTP | Ubuntu 24.04 / AL2023 | Folder names use letters, digits, - and _ |
 | Error Pages | Advanced | Implemented locally | Nginx error_page for 400–504 to pages inside the website | Real Nginx serves a custom 404 as HTML | Ubuntu 24.04 / AL2023 | Pages must exist in the website |
 | MIME Types | Advanced | Implemented locally | Site types merged with the default list; script extensions refused | Real Nginx content types checked | Ubuntu 24.04 / AL2023 | Up to 50 types per website |

@@ -489,3 +489,14 @@ remote domains are absent from that map, so delivery follows public MX records.
   archived and its forwarders removed.
 - Unit tests cover the combined local/remote inventory. Chromium covers both
   route changes and the in-use-domain safeguard.
+
+## 2026-12-12 · 0.1.0-alpha.28 managed DKIM signing
+
+- Administrators can stage a per-domain RSA-2048 selector, publish its TXT
+  record, and activate, rotate or disable signing from the CLI.
+- The authenticated submission service validates the single visible From
+  address before OpenDKIM signs. The signing and policy sockets are private.
+- Amazon Linux 2023 loopback acceptance verified delivered signatures against
+  the fixture public key, rejected mismatched and multiple From addresses, and
+  confirmed selector rotation and disable. Public DNS and external mail
+  acceptance remain separate.

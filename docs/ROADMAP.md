@@ -24,7 +24,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Email Filters, Global Email Filters | Available (alpha.17) | Mail filter plugin from `enable-mail.sh` |
 | Email Disk Usage | Available (alpha.17) | Cleanup actions planned |
 | Track Delivery | Available (alpha.17) | — |
-| Email Deliverability | Available (alpha.17) | DKIM signing service planned (A) |
+| Email Deliverability | Available (alpha.17) | Admin-managed DKIM signing available in alpha.28; panel and automatic DNS integration pending |
 | Spam Filters, Configure Greylisting | Planned (A) | A spam filter service (for example rspamd) with per-account settings |
 | Email Routing | Available (alpha.27) | Local managed mail or remote delivery through public MX per domain |
 | Address Importer | Planned (A) | CSV import that reuses mailbox and forwarder validation |
@@ -123,7 +123,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 ## Phases
 
 - **A – Email:** done in alpha.17: default address, autoresponders, filters, disk
-  usage, delivery tracking, deliverability checks. Remaining: DKIM signing, spam
+  usage, delivery tracking, deliverability checks and admin-managed DKIM. Remaining: spam
   filtering and greylisting, importer.
 - **B – Files and databases:** FTP accounts, Web Disk, backup and database wizards,
   private Git, remote database access and a web database manager.

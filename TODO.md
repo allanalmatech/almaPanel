@@ -573,7 +573,8 @@ The full list, phases and requirements are in docs/ROADMAP.md.
   Disk Usage, Track Delivery and Email Deliverability.
 - [ ] Re-run enable-mail.sh on Amazon Linux to confirm the dovecot-pigeonhole
   package, then test an autoreply and a filter end to end.
-- [ ] DKIM signing, spam filtering and greylisting, and Address Importer.
+- [x] Server-admin DKIM signing, TXT publication instructions, staged rotation and disable.
+- [ ] DKIM panel integration and public acceptance; spam filtering, greylisting, and Address Importer.
 - [x] Email Routing tool for local or public-MX delivery per website domain.
 
 ## Alpha.18 interface redesign
