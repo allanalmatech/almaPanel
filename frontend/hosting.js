@@ -1007,7 +1007,10 @@ async function preferencesView(epoch) {
         ${mfa.enabled ? field('code', 'Authenticator or recovery code', 'text', 'maxlength="16" autocomplete="one-time-code"') : ''}
         <button type="submit">${mfa.enabled ? 'Disable two-factor authentication' : 'Set up authenticator'}</button></form>
         <div id="mfa-enroll"></div></section>`);
-    form('#profile-form', async fields => notice((await api('/profile', fields)).message));
+    form('#profile-form', async fields => {
+        notice((await api('/profile', fields)).message);
+        userProfile = fields;
+    });
     form('#password-form', async fields => {
         notice((await api('/password', fields)).message);
         await boot();

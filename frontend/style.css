@@ -348,6 +348,19 @@ th{font-weight:500;letter-spacing:.8px}
 td,th{border-color:var(--line)}
 
 /* Dashboard groups and tool tiles */
+.dashboard-hero{margin:14px 0 24px}
+.dashboard-hero .eyebrow{margin-bottom:12px}
+.dashboard-hero h1{font-size:clamp(38px,4vw,58px);letter-spacing:-1.8px;line-height:1;margin-bottom:14px}
+.dashboard-hero p{font-size:15px;color:var(--muted);margin:0}
+.dashboard-hero p strong{color:var(--ink);font-weight:550}
+.dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:26px}
+.dashboard-stat{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 12px;min-width:0;padding:18px 18px 16px;
+ border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink)}
+.dashboard-stat:hover{border-color:var(--blue);text-decoration:none}
+.dashboard-stat .stat-index{font:500 10px/1 var(--font-mono);color:var(--blue)}
+.dashboard-stat .stat-label{font-size:12px;font-weight:600;letter-spacing:.7px;font-variant-caps:all-small-caps;color:var(--muted);text-align:right}
+.dashboard-stat strong{grid-column:1/-1;margin:13px 0 4px;font:400 31px/1 var(--font-display);overflow-wrap:anywhere}
+.dashboard-stat small{grid-column:1/-1;font-size:11px}
 .dashboard-bar{margin-bottom:16px}
 .dashboard-bar p{font-size:13px}
 .dashboard-bar button.subtle{border-color:transparent;background:transparent;border-radius:var(--r-sm);padding:6px 10px}
@@ -418,7 +431,9 @@ td,th{border-color:var(--line)}
 .ed-field input,.ed-field select{border-radius:var(--r-sm)}
 
 @media(max-width:1150px){.body-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){header{padding:0 12px;height:56px}.context{padding:14px 14px 0}.body-grid{padding:8px 14px 24px}.intro h1{font-size:34px}}
+@media(max-width:1050px){.dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){header{padding:0 12px;height:56px}.context{padding:14px 14px 0}.body-grid{padding:8px 14px 24px}.intro h1{font-size:34px}.dashboard-hero h1{font-size:38px}.dashboard-stats{grid-template-columns:1fr 1fr}}
+@media(max-width:430px){.dashboard-stats{grid-template-columns:1fr}.dashboard-stat strong{font-size:28px}}
 
 /* Databases: account-prefixed names, privilege checklists and the wizard */
 .input-prefix{display:flex;align-items:stretch;margin-top:6px}

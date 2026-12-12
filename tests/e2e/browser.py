@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_role('button',name='Create administrator',exact=True).click()
             page.get_by_role('button',name='Sign in',exact=True).wait_for()
             page.get_by_role('button',name='Sign in',exact=True).click()
-            page.locator('#main h1').filter(has_text='Dashboard').wait_for()
+            page.locator('#dashboard-title').filter(has_text='browseradmin').wait_for()
 
             def open_tool(href):
                 # Secondary tools live in dashboard groups rather than the short sidebar.
@@ -256,7 +256,8 @@ with tempfile.TemporaryDirectory() as temp:
                 if args.get('name') != 'browserhost' or operation not in ('files', 'account.stats'):
                     return other_operations(operation, **args)
                 if operation == 'account.stats':
-                    return {'disk_bytes': sum(item.stat().st_size for item in website.rglob('*') if item.is_file())}
+                    return {'disk_bytes': sum(item.stat().st_size for item in website.rglob('*') if item.is_file()),
+                            'domains': 2, 'databases': 1, 'mailboxes': 3}
                 root = os.open(website, NOFOLLOW_DIR)
                 state = os.open(private, NOFOLLOW_DIR)
                 try:
@@ -839,7 +840,10 @@ with tempfile.TemporaryDirectory() as temp:
 
             # Compact navigation: dashboard groups, search, breadcrumbs, active state and layout.
             page.get_by_role('link',name='Dashboard',exact=True).click()
-            page.get_by_role('heading',name='Dashboard',exact=True).wait_for()
+            page.locator('#dashboard-title').filter(has_text='browseradmin').wait_for()
+            assert page.locator('.dashboard-stat .stat-label').all_inner_texts() == [
+                'Domains', 'Databases', 'Email accounts', 'Disk usage']
+            assert page.locator('.dashboard-stat strong').all_inner_texts()[:3] == ['2', '1', '3']
             groups = page.locator('.tool-groups .section h2').evaluate_all(
                 'items => items.map(h => h.querySelector(".group-name").textContent.trim())')
             assert groups == ['Hosting Management', 'Email', 'Files', 'Databases', 'Domains', 'Metrics', 'Security',
@@ -855,7 +859,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert email_toggle.get_attribute('aria-expanded') == 'false'
             assert not page.locator('.tool[href="#mail"]').is_visible()
             page.reload()
-            page.get_by_role('heading', name='Dashboard', exact=True).wait_for()
+            page.locator('#dashboard-title').wait_for()
             assert page.locator('.section.folded .group-name').evaluate_all('n => n.map(x => x.textContent)') == ['Email']
             page.locator('#search').fill('autoresponders')
             page.locator('.tool[href="#autoresponders"]').wait_for()
@@ -864,7 +868,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_role('button', name='Collapse all').click()
             assert page.locator('.section.folded').count() == 12 and page.locator('.tool').first.is_hidden()
             page.reload()
-            page.get_by_role('heading', name='Dashboard', exact=True).wait_for()
+            page.locator('#dashboard-title').wait_for()
             assert page.locator('.section.folded').count() == 12
             page.get_by_role('button', name='Expand all').click()
             assert page.locator('.section.folded').count() == 0
@@ -926,6 +930,10 @@ with tempfile.TemporaryDirectory() as temp:
             page.set_viewport_size({'width': 800, 'height': 1000})
             result = layout_ok()
             assert not result['overflow'] and result['rows'] == result['sections'] and result['filled'], result
+            page.set_viewport_size({'width': 390, 'height': 844})
+            assert page.locator('.dashboard-stat').evaluate_all(
+                'cards => new Set(cards.map(card => Math.round(card.getBoundingClientRect().top))).size') == 4
+            assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
             page.set_viewport_size({'width': 1440, 'height': 1000})
 
             # Desktop collapse to an icon rail, persisted across reloads.
@@ -936,7 +944,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.wait_for_function("() => document.getElementById('sidebar').getBoundingClientRect().width <= 70")
             qa_shot('collapsed-1440')
             page.reload()
-            page.get_by_role('heading', name='Dashboard', exact=True).wait_for()
+            page.locator('#dashboard-title').wait_for()
             assert 'collapsed' in page.locator('body').get_attribute('class')
             page.get_by_role('link', name='Preferences', exact=True).click()
             page.get_by_role('heading', name='Two-factor authentication').wait_for()
@@ -948,6 +956,8 @@ with tempfile.TemporaryDirectory() as temp:
             page.locator('#profile-form [name=display_name]').fill('Panel admin')
             page.get_by_role('button',name='Save contact information').click()
             page.get_by_text('Contact information saved.',exact=True).wait_for()
+            page.locator('#nav a[href="#dashboard"]').click()
+            page.locator('#dashboard-title').filter(has_text='Panel admin').wait_for()
             open_tool('tokens')
             page.get_by_role('heading',name='API Tokens').wait_for()
             page.locator('#token-form [name=label]').fill('Browser check')
@@ -1009,7 +1019,7 @@ with tempfile.TemporaryDirectory() as temp:
                 page.locator('#login-form input[name=username]').fill(name)
                 page.locator('#login-form input[name=password]').fill(password)
                 page.get_by_role('button',name='Sign in',exact=True).click()
-                page.get_by_role('heading', name='Dashboard', exact=True).wait_for()
+                page.locator('#dashboard-title').wait_for()
                 assert sidebar_links() == links, (name, sidebar_links())
                 result = layout_ok()
                 assert not result['overflow'] and result['filled'] and result['wideAlone'], (name, result)

@@ -80,6 +80,11 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.26 — dashboard greeting and account overview
+
+- Add a time-aware dashboard greeting that uses the saved display name.
+- Add responsive cards for live domain, database, mailbox and disk usage totals.
+
 ## 0.1.0-alpha.25 — standard HTTPS proxy support
 
 - Allow the configured panel origin to use standard HTTPS without an explicit

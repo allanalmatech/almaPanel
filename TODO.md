@@ -583,7 +583,7 @@ The full list, phases and requirements are in docs/ROADMAP.md.
 - [x] Merge into main and publish 0.1.0-alpha.18.
 - [ ] Review every tool screen in the dark theme.
 - [ ] Firefox, Safari and installed Amazon Linux acceptance.
-- [ ] Greeting header and stat cards on the dashboard, as in the design canvas.
+- [x] Greeting header and stat cards on the dashboard, as in the design canvas.
 
 ## Alpha.20 databases like a familiar hosting panel
 

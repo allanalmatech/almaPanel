@@ -465,3 +465,15 @@ continues to verify the loopback listener through its `localhost` certificate.
   access to EC2 port 8443 remains closed.
 - Local and installed health checks pass at alpha.25; the public health endpoint
   returns alpha.25, and origin enforcement rejects a foreign Origin with 403.
+
+## 2026-12-12 · 0.1.0-alpha.26 dashboard greeting and account overview
+
+The remaining dashboard composition from the alpha.18 design is implemented.
+The header greets the signed-in user by saved display name, or username when no
+display name exists. Four linked cards show live values for the selected hosting
+account: domains, databases, mailboxes and disk usage.
+
+- Profile changes update the greeting immediately without another sign-in.
+- The cards use the existing account stats operation and show unavailable values
+  honestly instead of introducing sample data.
+- Chromium covers values, profile refresh and a single-column 390 px phone layout.
