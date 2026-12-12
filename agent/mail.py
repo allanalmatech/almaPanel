@@ -300,10 +300,12 @@ def manage(operation, account, data, args, run, atomic, persist):
         host = domain(args.get('domain'))
         if host not in state['domains']:
             raise ValueError('Choose one of this account’s mail domains.')
-        from agent import dns
+        from agent import dns, dkim_status
         answers = {'MX': dns.lookup(host, 'MX', run)['answer'], 'TXT': dns.lookup(host, 'TXT', run)['answer'],
-                   'DMARC': dns.lookup('_dmarc.' + host, 'TXT', run)['answer']}
-        return mail_rules.deliverability(host, settings['hostname'], answers)
+                    'DMARC': dns.lookup_txt(host, '_dmarc', run)}
+        report = mail_rules.deliverability(host, settings['hostname'], answers)
+        report['checks'].append(dkim_status.check(host, run))
+        return report
     if action in ('autoresponder', 'filters'):
         if action == 'autoresponder':
             email = address(args.get('address'))

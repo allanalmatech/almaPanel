@@ -64,8 +64,11 @@ per mailbox and four redirects per message.
 
 Track Delivery reads the last 72 hours of Postfix messages from the system
 journal and shows only messages to or from the account's mail domains.
-Email Deliverability checks MX, SPF and DMARC with `dig` and suggests records.
-The server administrator manages DKIM separately.
+Email Deliverability checks MX, SPF and DMARC. For an active AlmaPanel DKIM
+selector, it displays the public TXT value and compares it with what the server
+resolver sees. A DNS match does not prove that an external receiver verified a
+message; test that separately. The administrator still manages DKIM keys and
+rotation. If DNS is hosted here, follow the report’s link to Zone Editor.
 
 ## Sign authenticated mail with DKIM
 

@@ -282,7 +282,5 @@ def deliverability(host, mail_hostname, answers):
         {'name': 'DMARC', 'state': 'pass' if len(dmarc) == 1 else ('warn' if dmarc else 'fail'),
          'found': dmarc, 'suggested': f'_dmarc.{host}. TXT "v=DMARC1; p=none; rua=mailto:postmaster@{host}"',
          'detail': 'Tells receivers how to treat mail that fails SPF or DKIM. Start with p=none.'},
-        {'name': 'DKIM', 'state': 'info', 'found': [], 'suggested': '',
-         'detail': 'DKIM signing is planned for a later release.'},
     ]
     return {'domain': host, 'checks': checks}

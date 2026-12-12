@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
 """Authoritative forward zones rendered from typed DNS records."""
+import hashlib
 import ipaddress
 import json
 from pathlib import Path
@@ -66,7 +67,7 @@ def records(raw, zone):
         record = {'name': owner(entry.get('name'), zone), 'type': kind,
                   'ttl': integer(entry.get('ttl', 3600), 60, 604800)}
         value = entry.get('value')
-        if not isinstance(value, str) or not 1 <= len(value) <= 255:
+        if not isinstance(value, str) or not 1 <= len(value) <= (512 if kind == 'TXT' else 255):
             raise ValueError('Invalid DNS record value.')
         if kind in ('A', 'AAAA'):
             # IPv6 zone suffixes are local to an interface and not valid DNS rdata.
@@ -118,7 +119,10 @@ def render(zone, nameservers, serial, entries):
         value = item['value']
         kind = item['type']
         if kind in ('TXT', 'CAA'):
-            value = '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+            # A TXT record can contain multiple character strings; the limit
+            # applies before presentation-format escaping, not to the whole RR.
+            value = ' '.join('"' + part.replace('\\', '\\\\').replace('"', '\\"') + '"'
+                             for part in (value[i:i + 255] for i in range(0, len(value), 255)))
         if kind == 'MX':
             value = f"{item['priority']} {value}"
         if kind == 'SRV':
@@ -148,9 +152,20 @@ def replace(operation, account, data, args, run, configs, persist):
     if host not in meta['domains']:
         raise ValueError('Domain does not belong to this account.')
     current = zones.get(host)
-    if operation == 'dns.get':
+    tenant = operation in ('dns.tenant.get', 'dns.tenant.save')
+    revision = hashlib.sha256(json.dumps(current, sort_keys=True).encode()).hexdigest() if current else None
+    reason = ''
+    if tenant:
+        if not current:
+            reason = 'Ask the server administrator to create the managed zone first.'
+        elif any(child.endswith('.' + host) for other, item in data.items() if other != account
+                 for child in item['domains']):
+            reason = 'An administrator manages this zone because it contains a domain assigned to another account.'
+    if operation in ('dns.get', 'dns.tenant.get'):
         return {'available': bool(settings), 'nameservers': settings['nameservers'] if settings else [],
-                'active': current is not None, 'records': current['records'] if current else []}
+                'active': current is not None, 'records': current['records'] if current else [],
+                'editable': bool(settings and not reason), 'reason': reason, 'revision': revision,
+                'protected_names': dkim_names(host) if tenant and current and not reason else []}
     if not settings:
         raise ValueError('Configure managed DNS on the server first.')
     zonefile = settings['directory'] / f'alma-{host}.zone'
@@ -161,8 +176,17 @@ def replace(operation, account, data, args, run, configs, persist):
             raise ValueError('Type the domain name to delete the managed DNS zone.')
         del zones[host]
         content = None
-    elif operation == 'dns.save':
+    elif operation in ('dns.save', 'dns.tenant.save'):
+        if reason:
+            raise ValueError(reason)
+        if (tenant or args.get('revision') is not None) and args.get('revision') != revision:
+            raise ValueError('This zone changed. Reload its current records before publishing.')
         saved = records(args.get('records'), host)
+        if tenant:
+            for label in dkim_names(host):
+                previous_records = [record for record in current['records'] if record['name'] == label]
+                if previous_records and previous_records != [record for record in saved if record['name'] == label]:
+                    raise ValueError('The active DKIM record is managed by the server administrator.')
         serial = max(int(time.time()), (current['serial'] + 1) if current else 1)
         content = render(host, settings['nameservers'], serial, saved)
         zones[host] = {'serial': serial, 'records': saved}
@@ -184,6 +208,12 @@ def replace(operation, account, data, args, run, configs, persist):
     return {'message': 'Managed DNS configuration applied.'}
 
 
+def dkim_names(host):
+    from agent.dkim_status import selector_for
+    selector = selector_for(host)
+    return [selector + '._domainkey'] if selector else []
+
+
 def verify_txt(host, token, run):
     host = domain(host)
     if not isinstance(token, str) or not re.fullmatch(r'almapanel-[A-Za-z0-9_-]{32}', token):
@@ -202,6 +232,18 @@ def lookup(host, kind, run):
     host = domain(host)
     if kind not in ('A', 'AAAA', 'MX', 'NS', 'TXT', 'CAA', 'CNAME', 'SOA'):
         raise ValueError('Choose a supported DNS lookup type.')
+    return lookup_answer(host, kind, run)
+
+
+def lookup_txt(zone, label, run):
+    zone = domain(zone)
+    label = owner(label, zone)
+    if label == '@':
+        return lookup_answer(zone, 'TXT', run)['answer']
+    return lookup_answer(f'{label}.{zone}', 'TXT', run)['answer']
+
+
+def lookup_answer(host, kind, run):
     if not Path('/usr/bin/dig').is_file():
         raise ValueError('Install dig with the domain verification setup script.')
     output = run(['/usr/bin/dig', '-r', '+time=3', '+tries=1', '+noall', '+answer',

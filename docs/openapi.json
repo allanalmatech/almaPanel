@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "almaPanel API",
-    "version": "0.1.0-alpha.28",
+    "version": "0.1.0-alpha.29",
     "description": "Copyright 2026 Alma Tech Labs Inc. Hosting evaluation for Ubuntu 24.04 and Amazon Linux 2023.",
     "contact": {
       "name": "Alma Tech Labs Inc.",
@@ -4303,7 +4303,8 @@
     },
     "/accounts/{id}/dns": {
       "get": {
-        "summary": "Read the managed forward zone (administrator)",
+        "summary": "Read the managed forward zone for an authorized account domain",
+        "description": "Tenants and resellers must have verified ownership. The result includes editability, revision and protected record names.",
         "security": [
           {
             "session": []
@@ -4361,7 +4362,8 @@
         }
       },
       "post": {
-        "summary": "Validate and replace or remove a zone (administrator)",
+        "summary": "Validate and replace DNS records, or remove a zone as administrator",
+        "description": "Only administrators can create or delete zones. Tenant saves require a verified domain and the revision returned by GET; edits cannot change an existing record for the active DKIM selector.",
         "security": [
           {
             "session": []

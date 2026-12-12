@@ -782,7 +782,9 @@ with tempfile.TemporaryDirectory() as temp:
                     assert 'domain=example.com' in url
                     route.fulfill(json={'domain': 'example.com', 'checks': [
                         {'name': 'MX', 'state': 'pass', 'found': ['mail.example.com'], 'suggested': '', 'detail': 'MX'},
-                        {'name': 'DMARC', 'state': 'fail', 'found': [], 'suggested': '_dmarc.example.com. TXT "v=DMARC1; p=none"', 'detail': 'DMARC'}]})
+                        {'name': 'DMARC', 'state': 'fail', 'found': [], 'suggested': '_dmarc.example.com. TXT "v=DMARC1; p=none"', 'detail': 'DMARC'},
+                        {'name': 'DKIM', 'state': 'pass', 'found': ['v=DKIM1; k=rsa; p=public'],
+                         'suggested': 'alma._domainkey.example.com. TXT "v=DKIM1; k=rsa; p=public"', 'detail': 'DNS matches'}]})
                 else:
                     assert 'tool=rules' in url
                     route.fulfill(json=mail_state)
@@ -842,6 +844,9 @@ with tempfile.TemporaryDirectory() as temp:
             open_tool('email-deliverability')
             page.get_by_text('Missing', exact=True).wait_for()
             page.get_by_text('_dmarc.example.com. TXT "v=DMARC1; p=none"', exact=True).wait_for()
+            page.get_by_role('row').filter(has_text='DKIM').get_by_text('Valid', exact=True).wait_for()
+            page.get_by_role('link', name='Open Zone Editor').click()
+            page.get_by_role('heading', name='Zone Editor', exact=True).wait_for()
             mail_state['filters_available'] = False
             open_tool('autoresponders')
             page.get_by_text('Ask the server administrator to re-run', exact=False).wait_for()

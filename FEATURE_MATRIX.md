@@ -59,7 +59,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Subdomains | Domains | Implemented locally | FQDN with own document root | Real Nginx config validation | Ubuntu 24.04 / AL2023 | Registrar and public DNS setup required |
 | Aliases | Domains | Implemented locally | Alias to same-account website | Real Nginx config validation | Ubuntu 24.04 / AL2023 | Protected targets cannot have aliases |
 | Redirects | Domains | Implemented locally | HTTP and HTTPS URL redirect | Real Nginx config validation | Ubuntu 24.04 / AL2023 | VM tests pending |
-| Zone Editor | Domains | Partial | Admin-managed BIND forward zones | Real BIND zone validation | Ubuntu 24.04 / AL2023 | No DNSSEC, PTR delegation or secondary automation |
+| Zone Editor | Domains | Available (alpha.29) | Verified tenants edit existing BIND forward zones; administrators create and remove them | Authorization and real BIND zone validation | Ubuntu 24.04 / AL2023 | No DNSSEC, PTR delegation or secondary automation |
 | Dynamic DNS | Domains | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | DNS templates | Domains | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Nameserver configuration | Domains | Partial | Configure forward-zone NS records at setup | Real BIND zone validation | Ubuntu 24.04 / AL2023 | External nameserver and registrar setup required |

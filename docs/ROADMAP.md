@@ -24,7 +24,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Email Filters, Global Email Filters | Available (alpha.17) | Mail filter plugin from `enable-mail.sh` |
 | Email Disk Usage | Available (alpha.17) | Cleanup actions planned |
 | Track Delivery | Available (alpha.17) | — |
-| Email Deliverability | Available (alpha.17) | Admin-managed DKIM signing available in alpha.28; panel and automatic DNS integration pending |
+| Email Deliverability | Available (alpha.29) | MX, SPF, DMARC and active DKIM TXT checks; key management remains in the admin CLI; automated DNS publication pending |
 | Spam Filters, Configure Greylisting | Planned (A) | A spam filter service (for example rspamd) with per-account settings |
 | Email Routing | Available (alpha.27) | Local managed mail or remote delivery through public MX per domain |
 | Address Importer | Planned (A) | CSV import that reuses mailbox and forwarder validation |
@@ -62,7 +62,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Domains | Available | — |
 | Redirects | Alias → Domains | — |
 | WordPress Management | Available | Install only; updates and plugins planned with App Installer |
-| Zone Editor | Planned (D) for hosting users | Exists for administrators; needs per-account record limits |
+| Zone Editor | Available (alpha.29) | Authorized users edit existing zones for verified domains; admins own zone creation and removal |
 | Dynamic DNS | Planned (D) | Token-protected update endpoint for managed zones |
 | Site Publisher | Planned (D) | Starter page templates |
 | Website Builder (SitePad and Sitejet are third-party) | Planned (D) | Original drag-and-drop page builder |
@@ -129,7 +129,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
   private Git, remote database access and a web database manager.
 - **C – Runtimes:** PHP versions, Node.js and Python apps, application manager,
   app installer, PEAR and Perl packages, SSH access, mailing lists.
-- **D – Domains and metrics:** tenant zone editor, dynamic DNS, publisher and
+- **D – Domains and metrics:** tenant zone editor shipped in alpha.29; dynamic DNS, publisher and
   builder, visitor, error, bandwidth and resource views.
 - **E – Security and account:** ModSecurity, malware scanning, leech protection,
   mail encryption, challenge-response filtering, languages and billing.

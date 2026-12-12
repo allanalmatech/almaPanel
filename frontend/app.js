@@ -32,7 +32,7 @@ const catalog=[
         ['Email Routing','email-routing',10,'Choose local or remote mail delivery for a domain'],['Autoresponders','autoresponders',10,'Send automatic replies while away'],
         ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','soon-mailing-lists',7,'Run discussion and announcement lists',SOON],
         ['Track Delivery','track-delivery',4,'Follow messages through the mail server'],['Global Email Filters','global-email-filters',11,'Filter mail for every address in the account'],
-        ['Email Filters','email-filters',11,'Sort or discard mail for one address'],['Email Deliverability','email-deliverability',11,'Check MX, SPF and DMARC records'],
+        ['Email Filters','email-filters',11,'Sort or discard mail for one address'],['Email Deliverability','email-deliverability',11,'Check MX, SPF, DKIM and DMARC records'],
         ['Address Importer','soon-address-importer',8,'Create many addresses or forwarders from a file',SOON],['Spam Filters','soon-spam-filters',11,'Score and filter unwanted mail',SOON],
         ['Encryption','soon-encryption',3,'Manage keys for encrypted mail',SOON],['Challenge-Response Filter','soon-challenge-response',11,'Hold mail from unknown senders until they confirm',SOON],
         ['Configure Greylisting','soon-greylisting',14,'Delay first-time senders to reduce spam',SOON],['Email Disk Usage','email-disk-usage',4,'See storage used by each mailbox']]},
@@ -46,7 +46,7 @@ const catalog=[
         ['phpMyAdmin','phpmyadmin',1,'Browse tables and run SQL in the browser'],['Database Wizard','database-wizard',1,'Create a database, user and privileges step by step'],
         ['Remote Database Access','soon-remote-database',2,'Allow chosen hosts to connect to your databases',SOON]]},
     {label:'Domains',tools:[['Domains','domains',2,'Manage websites, aliases and document roots'],['Redirects','redirects',2,'Send a domain to another address'],
-        ['WordPress Management','wordpress',15,'Install WordPress on an HTTPS website'],['Zone Editor','soon-zone-editor',2,'Edit DNS records for your domains',SOON],
+        ['WordPress Management','wordpress',15,'Install WordPress on an HTTPS website'],['Zone Editor','zone-editor',2,'Edit DNS records for your domains'],
         ['Site Publisher','soon-site-publisher',8,'Publish a simple starter page quickly',SOON],['Website Builder','soon-website-builder',6,'Design pages with a drag-and-drop editor',SOON],
         ['Dynamic DNS','soon-dynamic-dns',2,'Keep a hostname pointed at a changing IP address',SOON]]},
     {label:'Metrics',tools:[['Metrics','metrics',4,'Review recent requests and account processes'],
@@ -198,7 +198,7 @@ if(page==='tls'){await tlsView(epoch);return;}
 if(page==='databases'){await databaseView(epoch);return;}
 if(page==='database-wizard'){await databaseWizardView(epoch);return;}
 if(page==='phpmyadmin'){await phpMyAdminView(epoch);return;}
-if(page==='dns'){await dnsView(epoch);return;}
+if(['dns','zone-editor'].includes(page)){await dnsView(epoch,params.get('domain'));return;}
 if(page==='offsite-backups'){await offsiteBackupsView(epoch);return;}
 if(page==='backups'){await backupsView(epoch);return;}
 if(page==='metrics'){await metricsView(epoch);return;}

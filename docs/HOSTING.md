@@ -121,8 +121,16 @@ nameservers first. For example, replace the names below with yours.
 sudo bash installer/enable-dns.sh ns1.example.com ns2.example.com
 ```
 
-Zone Editor validates A, AAAA, CNAME, TXT, MX, SRV and CAA records and reloads
-BIND after validation. It imports and exports the panel’s JSON format. Set
+Administrators create and remove zones in **Zone Editor (server)**. Hosting
+users and resellers can edit existing zones for verified active domains in
+their authorized accounts. A zone containing another account's domain is read
+only for tenants, and an existing active DKIM record is server-managed. The
+editor rejects a stale draft if someone else publishes first.
+
+Zone Editor validates A, AAAA, CNAME, TXT, MX, SRV and CAA records (up to 100
+per zone), and reloads BIND after validation. Long TXT values such as RSA DKIM
+keys are saved as one record with multiple strings. It imports and exports the
+panel’s JSON format. Set
 registrar delegation and any glue records, and configure the listed servers
 to serve the same zone. Allow inbound UDP and TCP 53 on authoritative servers.
 Recursion and external transfers are disabled. PTR delegation, automated

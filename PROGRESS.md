@@ -500,3 +500,11 @@ remote domains are absent from that map, so delivery follows public MX records.
   the fixture public key, rejected mismatched and multiple From addresses, and
   confirmed selector rotation and disable. Public DNS and external mail
   acceptance remain separate.
+
+## 2026-12-12 · 0.1.0-alpha.29 tenant DNS and DKIM visibility
+
+- Verified hosting accounts can edit existing authoritative zones. Zone lifecycle
+  remains administrator-controlled; stale drafts, cross-account parent edits,
+  and changes to existing active DKIM records are rejected.
+- Email Deliverability compares the active selector’s public key with DNS.
+  Public delivery and automatic record publication remain open.

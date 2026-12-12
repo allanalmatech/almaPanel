@@ -143,18 +143,22 @@ def databases(db, user, account, method, body, ip):
 
 
 def dns(db, user, account, method, env, body, ip):
-    if user['role'] != 'admin':
-        raise c.Problem('Administrator required.', 403)
-    if method == 'GET':
-        query = parse_qs(env.get('QUERY_STRING', ''))
-        host = c.domain(query.get('domain', [''])[0])
-        find_domain(db, account, host)
-        return c.rpc('dns.get', name=account['name'], domain=host)
-    action = allowed(body, {'save', 'remove'})
-    host = c.domain(body.get('domain'))
+    admin = user['role'] == 'admin'
+    action = 'get' if method == 'GET' else allowed(body, {'save', 'remove'})
+    if action == 'remove' and not admin:
+        raise c.Problem('Only administrators can delete a managed zone.', 403)
+    query = parse_qs(env.get('QUERY_STRING', '')) if action == 'get' else {}
+    host = c.domain(query.get('domain', [''])[0] if action == 'get' else body.get('domain'))
     find_domain(db, account, host)
-    result = c.rpc(f'dns.{action}', name=account['name'], domain=host, records=body.get('records'),
-                   confirm=body.get('confirm'))
+    require_domain_proof(db, user, account, host)
+    prefix = 'dns' if admin else 'dns.tenant'
+    if action == 'get':
+        return c.rpc(f'{prefix}.get', name=account['name'], domain=host)
+    revision = body.get('revision')
+    if not admin and (not isinstance(revision, str) or len(revision) != 64):
+        raise c.Problem('Load the current DNS revision before publishing.', 409)
+    result = c.rpc(f'{prefix}.{action}', name=account['name'], domain=host, records=body.get('records'),
+                   confirm=body.get('confirm'), revision=revision)
     c.audit(db, user['id'], f'dns.{action}', host, ip)
     return result
 

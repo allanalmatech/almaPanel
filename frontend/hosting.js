@@ -726,43 +726,55 @@ async function tlsView(epoch) {
 
 const recordTypes = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'CAA'];
 
-async function dnsView(epoch) {
+async function dnsView(epoch, wantedDomain) {
     const base = boundAccount();
-    const domains = (await api(base + 'domains')).filter(item => item.state === 'active');
+    const admin = me.role === 'admin';
+    const domains = (await api(base + 'domains')).filter(item => item.state === 'active' && (admin || item.dns_verified));
     if (!activeView(epoch, base)) return;
     view('Zone Editor', 'Manage authoritative forward DNS for hosted domains.',
         '<section class="panel">' + (domains.length ?
             `<label>Domain<select id="zone-domain">${domains.map(item => `<option>${esc(item.name)}</option>`).join('')}</select></label><div id="zone-content"></div>`
-            : '<p>Create a domain first.</p>') + '</section>');
+            : `<p>${admin ? 'Create a domain first.' : 'Add and verify a domain before editing its DNS records.'}</p>`) + '</section>');
     if (!domains.length) return;
     const select = $('#zone-domain');
+    if (domains.some(item => item.name === wantedDomain)) select.value = wantedDomain;
+    let request = 0;
     async function load() {
+        const sequence = ++request;
         const host = select.value;
         const path = base + 'dns';
-        const value = await api(path + '?domain=' + encodeURIComponent(host));
-        if (!activeView(epoch, base) || select.value !== host) return;
         const content = $('#zone-content');
+        content.textContent = 'Loading DNS records…';
+        const value = await api(path + '?domain=' + encodeURIComponent(host));
+        if (!activeView(epoch, base) || sequence !== request) return;
         if (!value.available) {
             content.textContent = 'Managed DNS must first be enabled on the server.';
             return;
         }
         let records = value.records;
+        const editable = value.editable !== false;
+        const protectedNames = new Set((value.protected_names || []).filter(name => records.some(row => row.name === name)));
         function render() {
             content.innerHTML = `<p>Nameservers ${esc(value.nameservers.join(', '))}</p>
-                <p class="muted">Record names are relative to this zone. Use @ for the domain itself.</p>` +
+                <p class="muted">Record names are relative to this zone. Use @ for the domain itself. Changes take effect publicly only when this zone is delegated to these nameservers.</p>` +
+                (value.reason ? `<p class="note">${esc(value.reason)}</p>` : '') +
                 table(['Name', 'Type', 'TTL', 'Data', ''], records.map((record, index) => [
                     esc(record.name), esc(record.type), esc(record.ttl), esc([
                         record.priority, record.weight, record.port, record.flag, record.tag, record.value
                     ].filter(x => x !== undefined).join(' ')),
-                    `<button class="subtle" data-zone-remove="${index}">Remove</button>`
-                ])) + `<form id="zone-record"><label>Type<select name="type">${recordTypes.map(type => `<option>${type}</option>`).join('')}</select></label>
+                    protectedNames.has(record.name) ? 'Server-managed' : editable ? `<button class="subtle" data-zone-remove="${index}">Remove</button>` : '—'
+                ])) + (editable ? `<form id="zone-record"><label>Type<select name="type">${recordTypes.map(type => `<option>${type}</option>`).join('')}</select></label>
                 ${field('name', 'Name', 'text', 'value="@"')}${field('ttl', 'TTL', 'number', 'value="3600" min="60" max="604800"')}
-                ${field('value', 'Record value')}
+                ${field('value', 'Record value', 'text', 'maxlength="512"')}
                 <div id="zone-extras"></div><button type="submit">Add record to draft</button></form>
-                <div class="toolbar"><button id="zone-save">Validate and publish</button>
+                <div class="toolbar"><button id="zone-save">Validate and publish</button><button id="zone-reload" class="subtle">Reload records</button>` : '<div class="toolbar">') + `
                 <button id="zone-export" class="subtle">Export JSON</button>
-                <label>Import JSON<input type="file" id="zone-import" accept=".json,application/json"></label>
-                ${value.active ? '<button id="zone-drop" class="subtle">Delete zone</button>' : ''}</div>`;
+                ${editable ? '<label>Import JSON<input type="file" id="zone-import" accept=".json,application/json"></label>' : ''}
+                ${admin && value.active ? '<button id="zone-drop" class="subtle">Delete zone</button>' : ''}</div>`;
+            actionHandler(content, '#zone-export', async () => {
+                downloadBlob(new Blob([JSON.stringify(records, null, 2)], {type: 'application/json'}), host + '.json');
+            });
+            if (!editable) return;
             function extras() {
                 const kind = $('#zone-record').elements.type.value;
                 $('#zone-extras').innerHTML = (['MX', 'SRV'].includes(kind) ? field('priority', 'Priority', 'number', 'value="10" min="0" max="65535"') : '') +
@@ -778,6 +790,7 @@ async function dnsView(epoch) {
                     if (key in fields) fields[key] = Number(fields[key]);
                 }
                 if (records.length >= 100) throw Error('A zone can contain up to 100 managed records.');
+                if (protectedNames.has(fields.name.toLowerCase())) throw Error('The active DKIM record is server-managed.');
                 records.push(fields);
                 render();
             });
@@ -786,12 +799,10 @@ async function dnsView(epoch) {
                 render();
             });
             actionHandler(content, '#zone-save', async () => {
-                notice((await api(path, {action: 'save', domain: host, records})).message);
-                await load();
+                notice((await api(path, {action: 'save', domain: host, records, revision: value.revision})).message);
+                if (activeView(epoch, base) && sequence === request) await load();
             });
-            actionHandler(content, '#zone-export', async () => {
-                downloadBlob(new Blob([JSON.stringify(records, null, 2)], {type: 'application/json'}), host + '.json');
-            });
+            actionHandler(content, '#zone-reload', async () => { await load(); });
             $('#zone-import').onchange = async event => {
                 try {
                     const file = event.target.files[0];
@@ -816,7 +827,7 @@ async function dnsView(epoch) {
                 const confirm = prompt(`Type ${host} to remove its DNS zone.`);
                 if (confirm !== host) return;
                 notice((await api(path, {action: 'remove', domain: host, confirm})).message);
-                await load();
+                if (activeView(epoch, base) && sequence === request) await load();
             });
         }
         render();
@@ -1622,14 +1633,14 @@ async function mailToolsView(epoch, tool) {
         const host = data.domains.includes(chosen) ? chosen : data.domains[0];
         const report = await api(path + '?tool=deliverability&domain=' + encodeURIComponent(host));
         if (!activeView(epoch, base)) return;
-        const states = {pass: 'Valid', warn: 'Needs attention', fail: 'Missing', info: 'Planned'};
+        const states = {pass: 'Valid', warn: 'Needs attention', fail: 'Missing', info: 'Not configured'};
         view(title, description, `<section class="panel"><label>Domain<select id="deliverability-domain">${data.domains.map(item =>
             `<option>${esc(item)}</option>`).join('')}</select></label>` +
             table(['Record', 'Status', 'Found', 'Suggested record'], report.checks.map(item => [esc(item.name),
                 `<span class="badge status-${esc(item.state)}">${esc(states[item.state])}</span>`,
                 item.found.length ? item.found.map(value => `<code>${esc(value)}</code>`).join('<br>') : '—',
-                (item.suggested ? `<code>${esc(item.suggested)}</code><br>` : '') + `<small>${esc(item.detail)}</small>`])) +
-            '<p class="note">Add or change these records where your domain’s DNS is hosted. Changes can take time to appear.</p></section>');
+                 (item.suggested ? `<code>${esc(item.suggested)}</code><br>` : '') + `<small>${esc(item.detail)}</small>`])) +
+             `<p class="note">Add or change these records where your domain’s DNS is hosted. Changes can take time to appear. <a href="#zone-editor?domain=${encodeURIComponent(host)}">Open Zone Editor</a> if your DNS is hosted here.</p></section>`);
         $('#deliverability-domain').value = host;
         $('#deliverability-domain').onchange = event => { sessionStorage.setItem('alma-deliverability-domain', event.target.value); route(); };
     }

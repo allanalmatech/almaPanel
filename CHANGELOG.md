@@ -80,6 +80,11 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.29 — tenant DNS and DKIM visibility
+
+- Let verified hosting accounts manage records in existing BIND zones. Keep cross-account parent zones and active DKIM records protected and reject stale drafts.
+- Check active DKIM selectors in Email Deliverability and link to Zone Editor. Support long RSA DKIM TXT values as a single DNS record.
+
 ## 0.1.0-alpha.28 — managed DKIM signing
 
 - Add a server-admin tool for generating, publishing, activating, rotating and disabling DKIM selectors per local mail domain.
