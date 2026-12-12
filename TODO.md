@@ -219,7 +219,7 @@ Legend: [ ] not started; [~] in progress; [x] completed **local subtask**. No fu
 - [~] Encrypted website backup and recovery. Add DB, mail and DNS coverage.
 - [ ] Retention and integrity policies
 - [~] Browse and restore an individual ZIP member. Live EC2 verification pending.
-- [ ] Complete-account restore
+- [~] Complete-account restore — implemented in alpha.31; replacement-host and remote-provider acceptance pending.
 - [ ] Migration between servers
 
 ### Installer and release

@@ -82,7 +82,50 @@ accounts. Symlinks and special files cause that website snapshot to fail.
 Website snapshots are file-level and can reflect ongoing writes. Each enrolled
 database is captured separately during the same backup run. Applications that
 need a consistent point across files and several databases should pause writes
-while the run completes. Maildir and control-plane backups remain separate.
+while the run completes. Ordinary snapshots do not include Maildir or account
+control state. Use the explicit complete snapshot workflow below when
+replacement-host account recovery is required. Control-plane and whole-host
+backups remain separate.
+
+## Complete-account recovery
+
+Complete snapshots are explicit because they require every managed database to
+be enrolled with one separate `ALL PRIVILEGES` login and include database
+passwords inside the encrypted repository. They capture website files, enrolled
+database dumps, managed DNS, Maildir message data, PHP/SFTP/site/mail registry
+settings, and website/PHP schedules.
+
+```bash
+sudo bash /opt/almapanel/installer/backup.sh --offsite snapshot --full
+sudo bash /opt/almapanel/installer/backup.sh --offsite list
+sudo bash /opt/almapanel/installer/backup.sh --offsite account-check FULL_SNAPSHOT_ID CUSTOMER
+sudo bash /opt/almapanel/installer/backup.sh --offsite restore-account FULL_SNAPSHOT_ID CUSTOMER --confirm CUSTOMER
+```
+
+Provision the destination account first with the exact original account name.
+Its panel login, owner and package are destination-owned. The account must have
+no domains, files, jobs or Maildir data, and no recovered domain or generated
+configuration may conflict with another account. All snapshot members are
+downloaded into one root-only directory and checked before mutation. A second
+preflight closes changes made while the download was running.
+
+Recovery disables the destination login, reserves its domains and stops the
+root broker while applying its registry and generated configurations. Websites,
+databases, DNS, Maildir, Sieve, SFTP and schedules are installed while the
+account is suspended. The original active or suspended state is committed only
+after every phase succeeds. Decrypted members and database passwords are removed
+after success; the redacted `recovery.json` remains under
+`/var/lib/almapanel-offsite/account-CUSTOMER-*` for operator records.
+
+TLS certificates and activation are not restored; reissue or reinstall them
+afterward. Directory privacy is rejected because its password files are outside
+the snapshot. External DNS delegation, external provider records, control-plane
+state and host-level service credentials are separate. A failure after mutation
+leaves the panel account disabled in `recovery_failed`, attempts to reapply
+suspended service state, and retains the verified stage for administrator
+inspection. It can contain decrypted customer data after a failure, so resolve
+and remove it according to the incident process. Do not merge or manually
+publish partial recovered data.
 
 ## Enroll managed databases
 

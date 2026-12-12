@@ -108,7 +108,7 @@ sudo env ALMA_DISPOSABLE_VM=YES bash tests/installation/ubuntu_vm.sh
 ```
 This installs real services and executes HTTPS setup/login, package/account provisioning, domain, file upload, real PHP HTTP execution, a private-state read-denial check, suspension and unsuspension. It leaves random-password test accounts for inspection and is not a production cleanup script. A failed/missing service fails the test rather than skips. This runner has **not been executed** in this delivery.
 
-Additional required manual/live suites: second-tenant cross-access, concurrent races, useradd/reload crash recovery, socket peer denial, memory/disk quotas once implemented, disk exhaustion, certificate renewals, DNS/mail delivery, database restore, full account restoration, kernel/service reboot persistence, schema upgrades and rollback. Public-DNS/mail tests need suitable infrastructure. See RELEASE_CHECKLIST.md.
+Additional required manual/live suites: second-tenant cross-access, concurrent races, useradd/reload crash recovery, socket peer denial, memory/disk quotas once implemented, disk exhaustion, certificate renewals, DNS/mail delivery, replacement-host complete-account restoration, kernel/service reboot persistence, schema upgrades and rollback. Public-DNS/mail tests need suitable infrastructure. See RELEASE_CHECKLIST.md.
 
 ## Packaging and CI
 Run package twice and compare SHA256SUMS. CI checks syntax, tests, basic secret scanning and Bandit. GitHub workflow execution and dependency scanning are not claimed run. Release workflow is intentionally gated; no publishing step exists. Validate CloudFormation through AWS before any deployment. See docs/VALIDATION.md for final local evidence.
@@ -151,7 +151,8 @@ sudo env ALMA_DISPOSABLE_VM=YES ALMA_TEST_OFFSITE=YES bash tests/installation/am
 
 The integration test uses real restic and a temporary local encrypted
 repository. It covers snapshot creation, selective retrieval, imported ZIP
-validation, site recovery, scoped retention and an invalid password. If
+validation, format-4 complete-member staging, site recovery, scoped retention
+and an invalid password. If
 restic is installed outside PATH, set `ALMA_TEST_RESTIC` to its executable.
 Run the second command on a clean Amazon Linux VM with restic available
 from your configured repository or installed at `/usr/local/bin/restic`.

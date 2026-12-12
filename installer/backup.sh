@@ -6,6 +6,8 @@ umask 077
 if [[ ${1:-} == --offsite ]]; then
  SOURCE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
  source "$SOURCE/platform.sh"
+ export ALMA_PHP_UNIT="$PHP_UNIT" ALMA_PHP_BIN="$PHP_BIN" ALMA_PHP_POOL="$PHP_POOL"
+ export ALMA_PHP_RUN="$PHP_RUN" ALMA_WEB_USER="$WEB_USER"
  shift
  exec "$PANEL_PY" -I "$SOURCE/offsite_backup.py" "$@"
 fi

@@ -1,4 +1,17 @@
 # Changelog
+## 0.1.0-alpha.31 — complete account recovery
+
+- Add explicit format-4 complete snapshots covering websites, enrolled databases,
+  managed DNS, Maildir data, root registry settings and account schedules.
+- Restore only into a newly provisioned, empty, same-name account after complete
+  remote-member verification and a repeated destination preflight.
+- Keep destination identity, owner and package settings; remove recovered TLS
+  activation until certificates are reissued and reject directory-private sites.
+- Coordinate root-managed service changes with the stopped agent, keep access
+  suspended during recovery and retain failed accounts disabled for reconciliation.
+- Require one manual checkout update to install the expanded format-2 updater;
+  subsequent signed archives can update installer recovery modules atomically.
+
 ## 0.1.0-alpha.30 — managed spam filing
 
 - Add optional SpamAssassin classification for inbound SMTP on Amazon Linux 2023 and Ubuntu 24.04.

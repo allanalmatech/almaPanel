@@ -20,7 +20,7 @@ STATE = Path("/var/lib/almapanel-updater")
 STATUS = Path("/var/lib/almapanel-update-status")
 CHANNEL = "https://github.com/allanalmatech/almaPanel/releases/latest/download/"
 ASSET = "almapanel-update.tar.gz"
-DIRS = ("agent", "backend", "frontend", "worker")
+DIRS = ("agent", "backend", "frontend", "installer", "worker")
 UNITS = ("almapanel-agent.service", "almapanel-api.service", "almapanel-worker.service")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?")
 
@@ -154,7 +154,7 @@ def check():
         run("/usr/bin/openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(KEY),
             "-rawin", "-in", str(manifest), "-sigfile", str(signature))
         release = json.loads(manifest.read_text())
-        if release["format"] != 1 or release["database_schema"] != 1:
+        if release["format"] not in (1, 2) or release["database_schema"] != 1:
             raise ValueError("Release needs a manual platform or database upgrade")
         import sqlite3
         with sqlite3.connect("file:/var/lib/almapanel/panel.sqlite3?mode=ro", uri=True) as db:

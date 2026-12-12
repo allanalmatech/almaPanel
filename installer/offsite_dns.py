@@ -50,3 +50,4 @@ def verify_export(path, entry):
     records = dns.records(data.get('records'), entry['domain'])
     if len(records) != entry['records']:
         raise ValueError('The restored DNS export has an unexpected record count.')
+    return {'serial': data['serial'], 'records': records}

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent import databases, dns
 from backend.core import Problem, domain, name
-from installer import offsite_database, offsite_dns
+from installer import offsite_account, offsite_database, offsite_dns, offsite_mail
 from installer.backup_stream import stream
 
 CONFIG = Path('/etc/almapanel/offsite-backup')
@@ -136,7 +136,37 @@ def capture_site(account, target):
                        umask=0o077, check=True, timeout=120)
 
 
-def hosting_snapshot(settings, state, inventory, capture=capture_site, progress=None, *, database_plan=()):
+def recovery_credentials(inventory, accounts, database_plan):
+    """Require one recoverable ALL-privilege login for every managed database."""
+    selected = {(db['account'], db['label']): (db, password) for db, password in database_plan}
+    result = {account: [] for account in accounts}
+    for account in accounts:
+        meta = inventory[account]
+        users = meta.get('database_users', {})
+        recovered_users = set()
+        for label, item in sorted(meta.get('databases', {}).items()):
+            if 'name' not in item:
+                raise ValueError(f'Full recovery does not support the legacy database {account}/{label}.')
+            chosen = selected.get((account, label))
+            if not chosen:
+                raise ValueError(f'Full snapshots require every managed database to be enrolled: {account}/{label}')
+            db, password = chosen
+            granted = [(user, entry.get('grants', {}).get(label)) for user, entry in users.items()
+                       if label in entry.get('grants', {})]
+            if granted != [(db['username'], [databases.ALL])]:
+                raise ValueError(f'Full recovery requires one enrolled ALL PRIVILEGES user for {account}/{label}.')
+            if db['username'] in recovered_users:
+                raise ValueError(f'Full recovery requires a separate enrolled user for {account}/{label}.')
+            recovered_users.add(db['username'])
+            result[account].append({'label': label, 'engine': item['engine'], 'username': db['username'],
+                                    'password': password})
+        if set(users) != recovered_users:
+            raise ValueError(f'Full recovery requires credentials for every managed database user in {account}.')
+    return result
+
+
+def hosting_snapshot(settings, state, inventory, capture=capture_site, progress=None, *, database_plan=(),
+                     schedule_plan=None, full=False):
     stage = state / 'upload'
     if stage.exists() or stage.is_symlink():
         protected(stage, os.geteuid(), directory=True)
@@ -149,6 +179,8 @@ def hosting_snapshot(settings, state, inventory, capture=capture_site, progress=
             raise ValueError('There are no provisioned hosting accounts to back up.')
         if len(sites) > 100:
             raise ValueError('This backup workflow supports up to 100 hosting accounts per server.')
+        credentials = recovery_credentials(inventory, sites, database_plan) if full else None
+        websites = {}
         for count, account in enumerate(sites):
             if progress:
                 progress('running', 'Preparing website archives.', completed=count, total=len(sites))
@@ -157,7 +189,10 @@ def hosting_snapshot(settings, state, inventory, capture=capture_site, progress=
             if shutil.disk_usage(state).free < 256 * 1024 * 1024:
                 raise ValueError('Keep at least 256 MiB free for website backup staging.')
             print(f'Preparing the website archive for {account}.', flush=True)
-            capture(account, stage / f'{account}.zip')
+            archive = stage / f'{account}.zip'
+            capture(account, archive)
+            websites[account] = {'path': archive.name, 'size': archive.stat().st_size,
+                                 'sha256': offsite_database.file_digest(archive)}
         database_total = len(database_plan)
         entries = []
         for count, (db, password) in enumerate(database_plan):
@@ -168,8 +203,28 @@ def hosting_snapshot(settings, state, inventory, capture=capture_site, progress=
             print(f'Preparing the database dump for {db["account"]}/{db["label"]}.', flush=True)
             entries.append(offsite_database.dump(db, password, stage / offsite_database.archive_path(db)))
         zones = offsite_dns.capture(stage, inventory, sites, progress)
-        metadata = {'format': 3, 'host': settings[2], 'scope': 'managed-hosting',
-                    'accounts': sites, 'databases': entries, 'zones': zones}
+        if full:
+            schedule_plan = schedule_plan if schedule_plan is not None else {
+                account: {'backup': None, 'php': []} for account in sites}
+            mail_uid = pwd.getpwnam('almapanel-mail').pw_uid if any(
+                inventory[account].get('mail') for account in sites) else None
+            accounts = {}
+            for account in sites:
+                mail_entry = None
+                if inventory[account].get('mail'):
+                    archive = stage / 'mail' / f'{account}.zip'
+                    mail_entry = offsite_mail.capture(Path('/var/vmail') / account, archive, mail_uid)
+                    mail_entry['path'] = f'mail/{account}.zip'
+                accounts[account] = {'state': inventory[account]['state'], 'website': websites[account],
+                                      'registry': inventory[account], 'database_credentials': credentials[account],
+                                      'mail': mail_entry, 'schedules': schedule_plan[account]}
+            metadata = {'format': 4, 'host': settings[2], 'scope': 'complete-accounts',
+                        'accounts': accounts, 'databases': entries, 'zones': zones}
+            for account in sites:
+                offsite_account.descriptor(metadata, account)
+        else:
+            metadata = {'format': 3, 'host': settings[2], 'scope': 'managed-hosting',
+                        'accounts': sites, 'databases': entries, 'zones': zones}
         payload = json.dumps(metadata, indent=2) + '\n'
         if len(payload.encode()) > MANIFEST_LIMIT:
             raise ValueError('The snapshot inventory exceeds its size limit.')
@@ -177,7 +232,7 @@ def hosting_snapshot(settings, state, inventory, capture=capture_site, progress=
         if progress:
             progress('running', 'Uploading the encrypted snapshot.')
         run_restic(settings, 'backup', '--host', settings[2], '--tag', TAG, '--', str(stage))
-        return {'websites': len(sites), 'databases': database_total, 'zones': len(zones)}
+        return {'websites': len(sites), 'databases': database_total, 'zones': len(zones), 'full': full}
     finally:
         shutil.rmtree(stage)
 
@@ -252,7 +307,7 @@ def read_manifest(settings, state, identifier):
         output.seek(0)
         manifest = json.load(output)
     if (not isinstance(manifest, dict) or manifest.get('host') != settings[2]
-            or type(manifest.get('format')) is not int or manifest['format'] not in (1, 2, 3)):
+            or type(manifest.get('format')) is not int or manifest['format'] not in (1, 2, 3, 4)):
         raise ValueError('This snapshot has an incompatible backup manifest.')
     return manifest
 
@@ -301,6 +356,63 @@ def verified_member(settings, state, identifier, entry, member, limit):
         shutil.rmtree(archive.parent)
         raise ValueError('The downloaded file failed its manifest size or checksum check.')
     return archive
+
+
+def stage_account(settings, state, identifier, account, value):
+    """Download and verify every complete-account member into one private directory."""
+    target = Path(tempfile.mkdtemp(prefix=f'account-{account}-', dir=state))
+    try:
+        website = target / 'website.zip'
+        with website.open('xb') as output:
+            download_member(settings, state, identifier, Path(value['website']['path']), output, ARCHIVE_LIMIT)
+        if (website.stat().st_size != value['website']['size']
+                or offsite_database.file_digest(website) != value['website']['sha256']):
+            raise ValueError('The recovered website failed its manifest check.')
+        databases_found = {}
+        for item in snapshot_databases(settings, state, identifier):
+            if item['account'] != account:
+                continue
+            destination = target / offsite_database.archive_path(item)
+            destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with destination.open('xb') as output:
+                download_member(settings, state, identifier, offsite_database.archive_path(item),
+                                output, offsite_database.DB_LIMIT)
+            if destination.stat().st_size != item['size'] or offsite_database.file_digest(destination) != item['sha256']:
+                raise ValueError('A recovered database failed its manifest check.')
+            databases_found[item['label']] = item['engine']
+        expected_databases = {label: item['engine'] for label, item in
+                              value['registry'].get('databases', {}).items()}
+        if databases_found != expected_databases:
+            raise ValueError('The complete-account database dumps are incomplete.')
+        zones_found = []
+        for item in snapshot_zones(settings, state, identifier):
+            if item['account'] != account:
+                continue
+            destination = target / offsite_dns.zone_path(item)
+            destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with destination.open('xb') as output:
+                download_member(settings, state, identifier, offsite_dns.zone_path(item), output, offsite_dns.LIMIT)
+            if destination.stat().st_size != item['size'] or offsite_database.file_digest(destination) != item['sha256']:
+                raise ValueError('A recovered DNS export failed its manifest check.')
+            restored = offsite_dns.verify_export(destination, item)
+            if restored != value['registry']['zones'].get(item['domain']):
+                raise ValueError('A recovered DNS export does not match the account registry.')
+            zones_found.append(item['domain'])
+        if sorted(zones_found) != sorted(value['registry'].get('zones', {})):
+            raise ValueError('The complete-account DNS exports are incomplete.')
+        if value.get('mail'):
+            destination = target / 'mail.zip'
+            with destination.open('xb') as output:
+                download_member(settings, state, identifier, Path(value['mail']['path']), output,
+                                offsite_mail.LIMIT + 2 * 1024 * 1024)
+            offsite_mail.validate(destination, value['mail'])
+        marker = {'format': 1, 'snapshot': identifier, 'account': account, 'phase': 'verified',
+                  'descriptor': offsite_account.audit_descriptor(value)}
+        (target / 'recovery.json').write_text(json.dumps(marker, indent=2) + '\n')
+        return target
+    except BaseException:
+        shutil.rmtree(target)
+        raise
 
 
 def restore_database(settings, state, identifier, account, label):
@@ -365,8 +477,10 @@ def import_website(account, archive, inventory):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for command in ('init', 'snapshot', 'list', 'record-failure'):
+    for command in ('init', 'list', 'record-failure'):
         commands.add_parser(command)
+    commands.add_parser('snapshot').add_argument('--full', action='store_true',
+                                                  help='Require and capture complete account recovery data.')
     commands.add_parser('check').add_argument('--read-data', action='store_true')
     recover = commands.add_parser('restore')
     recover.add_argument('snapshot_id')
@@ -388,6 +502,14 @@ def parse_args(argv=None):
     sql.add_argument('--password-stdin', action='store_true')
     sql.add_argument('--user', help='Database user for --import-to (default: the login of a pre-alpha.20 database)')
     commands.add_parser('dns-list', help='Show the managed DNS zones in a snapshot.').add_argument('snapshot_id')
+    account_check = commands.add_parser('account-check', help='Validate complete recovery into an empty same-name account.')
+    account_check.add_argument('snapshot_id')
+    account_check.add_argument('account')
+    account_restore = commands.add_parser('restore-account',
+        help='Restore a complete snapshot into an empty same-name account.')
+    account_restore.add_argument('snapshot_id')
+    account_restore.add_argument('account')
+    account_restore.add_argument('--confirm', required=True, metavar='ACCOUNT')
     zone = commands.add_parser('restore-dns', help='Stage managed DNS records for import in Zone Editor.')
     zone.add_argument('snapshot_id')
     zone.add_argument('account')
@@ -445,7 +567,9 @@ def perform(args, state):
     settings = restic_settings(CONFIG)
     if args.command == 'snapshot':
         selected = offsite_database.plan(state, inventory)
-        counts = hosting_snapshot(settings, state, inventory, progress=report_snapshot, database_plan=selected)
+        schedules = offsite_account.snapshot_schedules(inventory) if args.full else None
+        counts = hosting_snapshot(settings, state, inventory, progress=report_snapshot,
+                                  database_plan=selected, schedule_plan=schedules, full=args.full)
         message = (f'Encrypted snapshot saved with {counts["websites"]} websites, '
                    f'{counts["databases"]} databases and {counts["zones"]} DNS zones.')
         report_snapshot('succeeded', message)
@@ -467,6 +591,35 @@ def perform(args, state):
         print(json.dumps(snapshot_databases(settings, state, args.snapshot_id), indent=2))
     elif args.command == 'dns-list':
         print(json.dumps(snapshot_zones(settings, state, args.snapshot_id), indent=2))
+    elif args.command == 'account-check':
+        manifest = read_manifest(settings, state, args.snapshot_id)
+        value = offsite_account.descriptor(manifest, args.account)
+        destination = offsite_account.preflight(value, args.account)
+        offsite_account.validate_environment(value, args.account)
+        print(json.dumps({'account': args.account, 'snapshot': args.snapshot_id,
+                          'domains': len(value['registry']['domains']),
+                          'databases': len(value['registry'].get('databases', {})),
+                          'mailboxes': len(value['registry'].get('mail', {}).get('mailboxes', {})),
+                          'destination': destination}, indent=2))
+    elif args.command == 'restore-account':
+        if args.confirm != args.account:
+            raise ValueError('Confirm recovery by typing the destination account name.')
+        manifest = read_manifest(settings, state, args.snapshot_id)
+        value = offsite_account.descriptor(manifest, args.account)
+        offsite_account.preflight(value, args.account)
+        offsite_account.validate_environment(value, args.account)
+        stage = stage_account(settings, state, args.snapshot_id, args.account, value)
+        started = False
+        try:
+            destination = offsite_account.preflight(value, args.account)
+            offsite_account.validate_environment(value, args.account)
+            started = True
+            offsite_account.recover(stage, value, destination, args.account)
+        except BaseException:
+            if not started:
+                shutil.rmtree(stage)
+            raise
+        print(f'Complete account recovery succeeded. Recovery record: {stage / "recovery.json"}')
     elif args.command == 'restore-dns':
         restored = restore_dns(settings, state, args.snapshot_id, args.account, args.domain)
         print(f'Restored DNS records to {restored}')

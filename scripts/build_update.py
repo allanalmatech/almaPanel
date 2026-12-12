@@ -14,7 +14,7 @@ archive = out / "almapanel-update.tar.gz"
 
 with tarfile.open(archive, "w:gz") as output:
     paths = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", "VERSION", "agent", "backend", "frontend", "worker"], cwd=root
+        ["git", "ls-files", "-z", "--", "VERSION", "agent", "backend", "frontend", "installer", "worker"], cwd=root
     )
     for name in paths.decode().split("\0"):
         if not name:
@@ -25,7 +25,7 @@ with tarfile.open(archive, "w:gz") as output:
         output.add(path, arcname=f"almapanel/{name}", recursive=False)
 
 manifest = {
-    "format": 1,
+    "format": 2,
     "database_schema": 1,
     "version": (root / "VERSION").read_text().strip(),
     "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),

@@ -57,6 +57,18 @@ class WebsiteRecovery(unittest.TestCase):
                 backup.hosting_snapshot(settings, state, inventory, capture)
                 first = backup.snapshots(settings, state)[0]['id']
                 self.assertFalse((state / 'upload').exists())
+                before = {item['id'] for item in backup.snapshots(settings, state)}
+                backup.hosting_snapshot(settings, state, inventory, capture, full=True)
+                complete = next(item['id'] for item in backup.snapshots(settings, state)
+                                if item['id'] not in before)
+                manifest = backup.read_manifest(settings, state, complete)
+                value = backup.offsite_account.descriptor(manifest, 'hosting')
+                staged = backup.stage_account(settings, state, complete, 'hosting', value)
+                self.assertEqual(json.loads((staged / 'recovery.json').read_text())['phase'], 'verified')
+                self.assertTrue((staged / 'website.zip').is_file())
+                self.assertTrue((staged / backup.offsite_dns.zone_path(
+                    {'account': 'hosting', 'domain': host})).is_file())
+                shutil.rmtree(staged)
                 zones = backup.snapshot_zones(settings, state, first)
                 self.assertEqual([(row['account'], row['domain'], row['records']) for row in zones],
                                  [('hosting', host, 3)])
@@ -99,7 +111,7 @@ class WebsiteRecovery(unittest.TestCase):
                     backup.restore(settings, state, first, 'unknown')
                 self.assertEqual(len(list(state.glob('restore-*'))), 1)
                 backup.retention(settings, state, 1)
-                self.assertEqual(len(backup.snapshots(settings, state)), 2)
+                self.assertEqual(len(backup.snapshots(settings, state)), 3)
                 backup.retention(settings, state, 1, apply=True)
                 self.assertEqual(len(backup.snapshots(settings, state)), 1)
                 self.assertEqual(backup.snapshots(other, state)[0]['id'], unrelated)

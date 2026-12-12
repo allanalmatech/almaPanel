@@ -12,7 +12,7 @@ The sidebar holds Dashboard, Hosting Accounts, File Manager, Domains and Prefere
 5. **Suspend** blocks generated HTTP vhosts and disables/revokes user panel sessions after successful completion. It does not kill running workloads or guarantee resource containment. Unsuspend restores the generated HTTP config and panel login. Confirmation is required.
 6. **Server Information** shows real /proc memory, load averages, filesystem capacity and systemd service status. Fixed-allowlist restart requires typing RESTART and confirmation. Only Nginx and php8.3-fpm can be restarted through this interface.
 7. Review audit and job logs. Browser audit is bounded to 200 recent rows, jobs to 100. Failed/interrupted jobs require system journal and root-registry reconciliation; never flip a failed row to active without checking Linux resources.
-8. Back up and restore the control database using the explicit scripts in DEPLOYMENT.md. These do not back up websites or reconstruct Linux identities. Full VM snapshots are needed for current evaluation recovery.
+8. Back up and restore the control database using the explicit scripts in DEPLOYMENT.md. Use format-4 off-site snapshots for strict empty-destination account recovery. Full VM snapshots remain necessary for whole-host recovery.
 
 9. For optional mail hosting, follow the [Postfix and Dovecot setup guide](docs/MAIL.md).
    Check relay denial, mailbox authentication and local delivery before opening

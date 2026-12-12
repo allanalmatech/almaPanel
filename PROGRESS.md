@@ -518,3 +518,14 @@ remote domains are absent from that map, so delivery follows public MX records.
   filters, forwarding and autoresponders. Messages are not rejected or deleted.
 - Added reversible installation, service isolation, unit/Sieve/browser coverage
   and Amazon Linux installed-service acceptance.
+
+## 2026-12-12 · 0.1.0-alpha.31 complete account recovery
+
+- Added explicit format-4 snapshots for websites, enrolled databases, managed
+  DNS, Maildir data, root registry settings and account schedules.
+- Added strict same-name empty-destination preflight, complete member staging,
+  checksums, database/DNS consistency checks and recovery-state markers.
+- Added root-only orchestration that disables login, coordinates with the agent
+  lock, applies services while suspended and retains failures for reconciliation.
+- Added unit coverage for archive safety, race checks, schedule remapping,
+  ordered completion and failure state, plus real-restic complete staging.
