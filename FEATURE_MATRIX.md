@@ -69,7 +69,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Document roots | Domains | Implemented locally | Validated paths inside tenant public_html | Real Nginx config validation | Ubuntu 24.04 / AL2023 | Public VM tests pending |
 | Email Accounts | Email | Partial | Dovecot virtual mailboxes with password resets, quotas, archive and restore | Local API, map and config tests | Ubuntu 24.04 / AL2023 target | Live login, quota, delivery and certificate renewal pending |
 | Forwarders | Email | Partial | Postfix aliases with loop and address validation | Local API, map and config tests | Ubuntu 24.04 / AL2023 target | Live alias delivery and public forwarding acceptance pending |
-| Email Routing | Email | Partial | Enable or disable local mail for assigned domains | Local tenant scope and configuration tests | Ubuntu 24.04 / AL2023 target | Remote MX routing and automation pending |
+| Email Routing | Email | Implemented locally | Per-domain local Postfix virtual delivery or remote delivery through public MX | Unit, tenant-scope and Chromium route-change tests | Ubuntu 24.04 / AL2023 target | External MX delivery acceptance pending |
 | Autoresponders | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Default Address | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Mailing Lists | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |

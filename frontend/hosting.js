@@ -1475,8 +1475,9 @@ async function siteOptionsView(epoch, section) {
     await load();
 }
 
-// Email tools built on managed mail: default addresses, autoresponders, filters, usage, tracking, deliverability.
+// Email tools built on managed mail: routing, default addresses, autoresponders, filters, usage, tracking, deliverability.
 const mailToolPages = {
+    'email-routing': ['Email Routing', 'Choose whether each website domain receives mail on this server or at its public MX destination.'],
     'default-address': ['Default Address', 'Choose what happens to mail sent to addresses that do not exist in a domain.'],
     autoresponders: ['Autoresponders', 'Send an automatic reply, for example while you are away. Each sender gets at most one reply per interval.'],
     'email-filters': ['Email Filters', 'Sort, forward or discard incoming mail for one mailbox.'],
@@ -1510,8 +1511,9 @@ async function mailToolsView(epoch, tool) {
     const [title, description] = mailToolPages[tool];
     const data = await api(path + '?tool=rules');
     if (!activeView(epoch, base)) return;
-    if (!data.available || !data.domains.length) {
-        view(title, description, `<section class="panel"><p>${data.available ? 'Turn on mail for a domain under Email Accounts first.'
+    const hasDomains = tool === 'email-routing' ? data.website_domains.length : data.domains.length;
+    if (!data.available || !hasDomains) {
+        view(title, description, `<section class="panel"><p>${data.available ? (tool === 'email-routing' ? 'Add a website domain under Domains first.' : 'Turn on mail for a domain under Email Accounts first.')
             : 'The server administrator needs to enable managed mail before this tool can be used.'}</p><a href="#mail">Open Email Accounts</a></section>`);
         return;
     }
@@ -1526,7 +1528,24 @@ async function mailToolsView(epoch, tool) {
         if (activeView(epoch, base)) await route();
     };
     const mailboxOptions = data.mailboxes.map(email => `<option>${esc(email)}</option>`).join('');
-    if (tool === 'default-address') {
+    if (tool === 'email-routing') {
+        const rows = data.website_domains.map((host, index) => {
+            const local = data.domains.includes(host);
+            const used = data.mailboxes.some(email => email.endsWith('@' + host)) || data.forwarders.some(email => email.endsWith('@' + host));
+            const action = local
+                ? `<button class="subtle" data-routing="${index}" data-enabled="false"${used ? ' disabled title="Remove this domain’s mailboxes and forwarders first"' : ''}>Switch to remote</button>`
+                : `<button class="subtle" data-routing="${index}" data-enabled="true">Switch to local</button>`;
+            return [esc(host), `<span class="badge status-${local ? 'pass' : 'info'}">${local ? 'Local' : 'Remote'}</span>`, action];
+        });
+        view(title, description, `<section class="panel">${table(['Domain', 'Delivery', 'Action'], rows)}
+            <p class="note">Local delivery uses mailboxes on this server. Remote delivery follows the domain’s public MX records. Remove local mailboxes and forwarders before switching a domain to remote.</p></section>`);
+        actionHandler($('#main'), '[data-routing]', async button => {
+            const host = data.website_domains[Number(button.dataset.routing)];
+            const enabled = button.dataset.enabled === 'true';
+            if (!enabled && !await confirmed(`Send new mail for ${host} to its public MX destination instead of this server?`)) return;
+            await send({action: 'domain', domain: host, enabled});
+        });
+    } else if (tool === 'default-address') {
         view(title, description, data.domains.map(host => {
             const target = data.defaults[host] || '';
             return `<section class="panel"><form class="default-form" data-domain="${esc(host)}"><h2>${esc(host)}</h2>

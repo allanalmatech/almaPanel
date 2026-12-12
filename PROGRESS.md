@@ -477,3 +477,15 @@ account: domains, databases, mailboxes and disk usage.
 - The cards use the existing account stats operation and show unavailable values
   honestly instead of introducing sample data.
 - Chromium covers values, profile refresh and a single-column 390 px phone layout.
+
+## 2026-12-12 · 0.1.0-alpha.27 per-domain email routing
+
+Email Routing is now a dedicated available tool. Every website domain is shown
+as Local or Remote. Local domains use the managed Postfix virtual mailbox map;
+remote domains are absent from that map, so delivery follows public MX records.
+
+- Tenant and reseller changes still require the existing DNS ownership proof.
+- A domain cannot switch to remote delivery until its local mailboxes are
+  archived and its forwarders removed.
+- Unit tests cover the combined local/remote inventory. Chromium covers both
+  route changes and the in-use-domain safeguard.

@@ -213,6 +213,8 @@ def tool_state(meta, settings):
     global_rules, filters, responders = mail_filters(state)
     return {'available': settings is not None, 'filters_available': bool(settings and settings.get('sieve')),
             'hostname': settings['hostname'] if settings else None,
+            'website_domains': sorted(domain(host) for host in meta.get('domains', [])
+                                      if not settings or host != settings['hostname']),
             'domains': sorted(state.get('domains', [])), 'defaults': state.get('defaults', {}),
             'mailboxes': sorted(email for email, item in state.get('mailboxes', {}).items() if not item.get('retired')),
             'forwarders': sorted(state.get('forwarders', {})), 'global_filters': global_rules,

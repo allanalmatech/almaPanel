@@ -80,6 +80,11 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.27 — per-domain email routing
+
+- Add a dedicated Email Routing tool for local or public-MX delivery per domain.
+- Prevent remote routing while a domain still has local mailboxes or forwarders.
+
 ## 0.1.0-alpha.26 — dashboard greeting and account overview
 
 - Add a time-aware dashboard greeting that uses the saved display name.

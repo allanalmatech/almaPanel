@@ -746,7 +746,8 @@ with tempfile.TemporaryDirectory() as temp:
             # Email tools read ?tool= views and post default, autoresponder and filter changes.
             mail_posts = []
             mail_state = {'available': True, 'filters_available': True, 'hostname': 'mail.example.com',
-                          'domains': ['example.com'], 'defaults': {}, 'mailboxes': ['me@example.com'],
+                          'website_domains': ['empty.example.com', 'example.com', 'remote.example.com'],
+                          'domains': ['empty.example.com', 'example.com'], 'defaults': {}, 'mailboxes': ['me@example.com'],
                           'forwarders': [], 'global_filters': [], 'filters': {}, 'autoresponders': {}}
 
             def browser_mail_tools(route):
@@ -766,6 +767,11 @@ with tempfile.TemporaryDirectory() as temp:
                             mail_state['filters'][body['scope']] = body['rules']
                     elif body['action'] == 'default':
                         mail_state['defaults']['example.com'] = body['target']
+                    elif body['action'] == 'domain':
+                        if body['enabled']:
+                            mail_state['domains'].append(body['domain'])
+                        else:
+                            mail_state['domains'].remove(body['domain'])
                     route.fulfill(json={'message': 'Mail saved.'})
                 elif 'tool=usage' in url:
                     route.fulfill(json={'mailboxes': [{'address': 'me@example.com', 'quota_mib': 10, 'enabled': True, 'bytes': 2621440}]})
@@ -782,6 +788,17 @@ with tempfile.TemporaryDirectory() as temp:
                     route.fulfill(json=mail_state)
 
             page.route('**/api/accounts/*/mail*', browser_mail_tools)
+            open_tool('email-routing')
+            page.get_by_role('row').filter(has_text='remote.example.com').get_by_role('button', name='Switch to local').click()
+            page.get_by_text('Mail saved.', exact=True).wait_for()
+            assert mail_posts[-1] == {'action': 'domain', 'domain': 'remote.example.com', 'enabled': True}
+            open_tool('email-routing')
+            page.get_by_role('row').filter(has_text='empty.example.com').get_by_role('button', name='Switch to remote').click()
+            page.get_by_role('button', name='Confirm', exact=True).click()
+            page.get_by_text('Mail saved.', exact=True).wait_for()
+            assert mail_posts[-1] == {'action': 'domain', 'domain': 'empty.example.com', 'enabled': False}
+            open_tool('email-routing')
+            assert page.get_by_role('cell', name='example.com', exact=True).locator('..').get_by_role('button', name='Switch to remote').is_disabled()
             open_tool('default-address')
             page.get_by_role('radio', name='Deliver it to this address').check()
             page.get_by_role('textbox', name='Default address for example.com').fill('me@example.com')

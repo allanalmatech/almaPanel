@@ -81,6 +81,12 @@ DKIM signing is not configured by almaPanel yet.
    server to authenticated SMTP submission with STARTTLS on port 587.
 5. Send to and receive from an independent test mailbox.
 
+Use **Email Routing** to choose delivery per website domain. **Local** keeps the
+domain in almaPanel's Postfix virtual-mail map and delivers to managed mailboxes.
+**Remote** removes it from that map, so Postfix follows the domain's public MX
+records. Archive every mailbox and remove every forwarder before switching a
+domain to Remote; stored mailbox files are retained for restoration.
+
 Port 25 rejects unauthenticated relaying. Authenticated submission checks
 the envelope sender against the mailbox address. Message header enforcement
 and signing are separate. Forwarders follow normal SMTP delivery and relay

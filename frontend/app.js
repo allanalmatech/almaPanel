@@ -29,7 +29,7 @@ const SOON=true;
 const catalog=[
     {label:'Hosting Management',roles:MANAGERS,tools:[['Hosting Accounts','accounts',7,'Create, suspend and retry hosting accounts'],['Hosting Packages','packages',15,'Enforce domain-count allocations']]},
     {label:'Email',tools:[['Email Accounts','mail',10,'Create mailboxes, passwords and quotas'],['Forwarders','forwarders',10,'Forward addresses to other mailboxes'],
-        ['Email Routing','soon-email-routing',10,'Choose local or remote mail delivery for a domain',SOON],['Autoresponders','autoresponders',10,'Send automatic replies while away'],
+        ['Email Routing','email-routing',10,'Choose local or remote mail delivery for a domain'],['Autoresponders','autoresponders',10,'Send automatic replies while away'],
         ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','soon-mailing-lists',7,'Run discussion and announcement lists',SOON],
         ['Track Delivery','track-delivery',4,'Follow messages through the mail server'],['Global Email Filters','global-email-filters',11,'Filter mail for every address in the account'],
         ['Email Filters','email-filters',11,'Sort or discard mail for one address'],['Email Deliverability','email-deliverability',11,'Check MX, SPF and DMARC records'],
@@ -157,7 +157,7 @@ if(standalone){const id=Number(params.get('account')),target=accounts.find(a=>a.
 if(page==='filemanager'){if(params.has('path'))currentPath=params.get('path');await fileManagerView(epoch);}else await fileEditorPage(epoch,params);return;}
 if(page==='dashboard'){dashboard();return;}
 if(page.startsWith('soon-')){const tool=findTool(requested);if(!tool)throw Error('Tool not found.');const entry=catalog.flatMap(g=>g.tools).find(t=>t[1]===requested);view(tool.title,entry[3],`<section class="panel"><p><span class="badge">Planned</span> This tool is not available in this release yet.</p><p>It is on the almaPanel roadmap in the ${esc(tool.group)} group. Feature Availability lists what each release includes.</p><a href="#availability">Open Feature Availability</a> · <a href="#dashboard">Back to the dashboard</a></section>`);return;}
-if(['default-address','autoresponders','email-filters','global-email-filters','email-disk-usage','track-delivery','email-deliverability'].includes(page)){await mailToolsView(epoch,page);return;}
+if(['email-routing','default-address','autoresponders','email-filters','global-email-filters','email-disk-usage','track-delivery','email-deliverability'].includes(page)){await mailToolsView(epoch,page);return;}
 if(page==='indexes'||page==='error-pages'||page==='mime-types'||page==='hotlink'||page==='optimize'){await siteOptionsView(epoch,{'indexes':'indexes','error-pages':'error_pages','mime-types':'mime','hotlink':'hotlink','optimize':'optimize'}[page]);return;}
 if(page==='about'){view('About almaPanel','Powerful Hosting. Simple Management.',`<section class="panel"><h2>Developed and owned by Alma Tech Labs Inc.</h2><p>Linux hosting control panel · Linux edition</p><p><a href="https://almatechconsults.com">almatechconsults.com</a><br><a href="mailto:almatechuganda@gmail.com">almatechuganda@gmail.com</a><br><a href="tel:+256700868939">+256 700 868 939</a><br><a href="tel:+256702448951">+256 702 448 951</a></p><p>Original branding, artwork and implementation.</p><p>Licensing is pending owner approval. © 2026 Alma Tech Labs Inc. All Rights Reserved.</p></section>`);return;}
 if(page==='availability'){

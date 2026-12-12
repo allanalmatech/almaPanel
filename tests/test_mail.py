@@ -73,6 +73,13 @@ class MailRegistry(unittest.TestCase):
         self.request('domain', domain='example.com', enabled=False)
         self.assertEqual(self.request('list')['domains'], [])
 
+    def test_routing_view_lists_local_and_remote_website_domains(self):
+        self.data['hosting']['domains'].append('remote.example.com')
+        self.request('domain', domain='example.com', enabled=True)
+        state = self.request('rules')
+        self.assertEqual(state['website_domains'], ['example.com', 'remote.example.com'])
+        self.assertEqual(state['domains'], ['example.com'])
+
 
 class MailConfiguration(unittest.TestCase):
     def test_validation_failure_restores_all_maps_without_saving_registry(self):

@@ -26,7 +26,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Track Delivery | Available (alpha.17) | — |
 | Email Deliverability | Available (alpha.17) | DKIM signing service planned (A) |
 | Spam Filters, Configure Greylisting | Planned (A) | A spam filter service (for example rspamd) with per-account settings |
-| Email Routing | Planned (A) | Local or remote delivery per domain in Postfix transport maps |
+| Email Routing | Available (alpha.27) | Local managed mail or remote delivery through public MX per domain |
 | Address Importer | Planned (A) | CSV import that reuses mailbox and forwarder validation |
 | Mailing Lists | Planned (C) | A list manager service and Postfix integration |
 | Encryption | Planned (E) | GnuPG key management per mailbox |
@@ -124,7 +124,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 
 - **A – Email:** done in alpha.17: default address, autoresponders, filters, disk
   usage, delivery tracking, deliverability checks. Remaining: DKIM signing, spam
-  filtering and greylisting, routing, importer.
+  filtering and greylisting, importer.
 - **B – Files and databases:** FTP accounts, Web Disk, backup and database wizards,
   private Git, remote database access and a web database manager.
 - **C – Runtimes:** PHP versions, Node.js and Python apps, application manager,
