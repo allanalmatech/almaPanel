@@ -80,6 +80,11 @@ Unimplemented requested modules are tracked in FEATURE_MATRIX.md; no claim of pr
 - Return structured agent errors and log Linux account-creation failures.
 - Add an authorized retry for a failed or interrupted hosting-account setup.
 
+## 0.1.0-alpha.25 — standard HTTPS proxy support
+
+- Allow the configured panel origin to use standard HTTPS without an explicit
+  port while the health check continues to probe the private port 8443 listener.
+
 ## 0.1.0-alpha.24 — contact details
 
 - Added +256 702 448 951 to the contact details on the sign-in page, the

@@ -41,12 +41,10 @@ raise SystemExit(0 if ok else 1)
 
 version=$(cat /opt/almapanel/VERSION)
 origin=$(awk -F= '$1 == "ALMA_ORIGIN" {print substr($0, index($0, "=") + 1)}' /etc/almapanel/panel.env)
-if [[ ! $origin =~ ^https://([a-z0-9][a-z0-9.-]*):8443$ ]]; then
- echo 'Set ALMA_ORIGIN in /etc/almapanel/panel.env to the HTTPS panel URL on port 8443.' >&2
+if [[ ! $origin =~ ^https://([a-z0-9][a-z0-9.-]*)(:8443)?$ ]]; then
+ echo 'Set ALMA_ORIGIN in /etc/almapanel/panel.env to the HTTPS panel URL, optionally on port 8443.' >&2
  exit 1
 fi
-hostname=${BASH_REMATCH[1]}
-
 nginx -t
 "$PHP_BIN" -t
 if ! wait_for_health 'Panel API socket' check_http \
@@ -55,7 +53,7 @@ if ! wait_for_health 'Panel API socket' check_http \
  exit 1
 fi
 if ! wait_for_health 'Panel HTTPS listener' check_http \
- --cacert /etc/almapanel/panel.crt --resolve "$hostname:8443:127.0.0.1" "$origin/api/health"; then
+ --cacert /etc/almapanel/panel.crt --resolve 'localhost:8443:127.0.0.1' 'https://localhost:8443/api/health'; then
  echo 'Inspect: sudo ss -ltnp "sport = :8443" and sudo journalctl -u nginx -n 40 --no-pager' >&2
  exit 1
 fi

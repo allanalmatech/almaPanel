@@ -453,3 +453,15 @@ checkout with the installed version number is not copied by enable-updates.sh.
   or `mysql`; PHP tests cover the one-time token and session cookie flags. The
   phpMyAdmin application itself is not exercised here (its download host is not
   reachable from the build workspace); the first full run is on the server.
+
+## 2026-12-12 · 0.1.0-alpha.25 standard HTTPS proxy support
+
+The panel can now use a standard HTTPS public origin without exposing its private
+port 8443 listener. The health check accepts an origin with no explicit port but
+continues to verify the loopback listener through its `localhost` certificate.
+
+- The Amazon Linux evaluation server was backed up and upgraded successfully.
+- A Cloudflare Tunnel publishes `https://almapanel.asutdev.site` while public
+  access to EC2 port 8443 remains closed.
+- Local and installed health checks pass at alpha.25; the public health endpoint
+  returns alpha.25, and origin enforcement rejects a foreign Origin with 403.

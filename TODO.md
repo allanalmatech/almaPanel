@@ -223,6 +223,7 @@ Legend: [ ] not started; [~] in progress; [x] completed **local subtask**. No fu
 - [ ] Migration between servers
 
 ### Installer and release
+- [x] Standard HTTPS reverse-proxy origin with a private port 8443 health check
 - [~] Ubuntu clean installer
 - [ ] Public one-command endpoint
 - [~] Preflight checks
