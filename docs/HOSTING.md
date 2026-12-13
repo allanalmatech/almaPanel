@@ -142,14 +142,29 @@ secondary synchronization and DNSSEC remain separate work.
   database. The installer verifies a pinned upstream archive, runs PHP as the
   hosting account, creates the administrator, and sets the domain’s document
   root after successful initialization. If the final Nginx change fails, the
-  new files and database may still exist. Review Operation History or the
-  agent log before trying again.
+  new files and database may still exist. Review the returned error and the
+  agent/Nginx logs before trying again.
 - **Easy Web** is available under App Installer with the same HTTPS and empty
   MariaDB requirements. almaPanel downloads only the pinned Easy Web 1.0 source
   from `allanalmatech/easyWeb`, verifies its SHA-256 checksum, initializes it as
   the hosting account and promotes the new document root after setup succeeds.
 - **ClassicPress** is an automatic GPL CMS install with the same HTTPS and
   empty MariaDB requirements. The source commit and archive checksum are pinned.
+- **PHP Version Manager** selects only root-enrolled FPM profiles. Each account
+  receives one pool per selected version; changing a website validates every
+  affected FPM daemon and Nginx before saving the registry.
+- **Setup Node.js App** runs an account-owned `.js` entry file as that account.
+  The program must listen on the Unix socket in `ALMA_APP_SOCKET`; no port or
+  arbitrary command is accepted from the panel.
+- **Setup Python App** loads an account-owned `module:callable` through the
+  fixed almaPanel WSGI runner. **Application Manager** starts, stops, restarts,
+  removes and shows bounded status/journal output for these generated services.
+  Apps are stopped with account suspension and proxied only through their
+  assigned website.
+- **PHP PEAR Packages** installs pure PHP packages below the account runtime
+  directory. PECL/native extensions remain administrator-managed. **Perl
+  Modules** installs and lists account-local CPAN modules; removal is omitted
+  because the available tool cannot safely resolve reverse dependencies.
 - **Git Deployment** stages a public provider branch into a new folder. Review
   the result, then change the domain’s document root. Keep the previous
   folder if you need to switch back. Private credentials, build scripts and
@@ -173,6 +188,14 @@ secondary synchronization and DNSSEC remain separate work.
 - **Metrics** shows recent managed Nginx log entries and process statistics.
   Saving a previously existing domain refreshes its configuration to enable
   website request logging. Configure log rotation when deploying.
+
+Install optional runtime tools once per host with
+`sudo bash /opt/almapanel/installer/enable-app-runtimes.sh`. The command installs
+distribution packages and writes the root-only `/etc/almapanel/runtimes.json`
+capability file. The panel never accepts executable paths, unit names, ports or
+package-manager flags from hosting users. Package installers execute third-party
+build code as the hosting account and do not provide stronger isolation than
+the account UID; use reviewed packages and host-level quotas.
 
 ## Working with website files
 

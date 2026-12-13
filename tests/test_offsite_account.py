@@ -142,6 +142,19 @@ class RecoveryPreflightTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 offsite_account.descriptor(manifest, 'hosting')
 
+    def test_descriptor_validates_application_and_php_runtime_inventory(self):
+        manifest = self.manifest(['app.example'])
+        registry = manifest['accounts']['hosting']['registry']
+        registry['sites'] = {'app.example': {'kind': 'site', 'root': '', 'proxy_app': 'api',
+                                             'php_version': '8.3'}}
+        registry['apps'] = {'api': {'runtime': 'node', 'version': '22', 'entry': 'server.js',
+                                    'domain': 'app.example', 'enabled': True}}
+        value = offsite_account.descriptor(manifest, 'hosting')
+        self.assertEqual(value['registry']['apps']['api']['entry'], 'server.js')
+        registry['sites']['app.example']['proxy_app'] = 'missing'
+        with self.assertRaisesRegex(ValueError, 'assignment'):
+            offsite_account.descriptor(manifest, 'hosting')
+
     def test_recovery_state_keeps_login_disabled_until_success(self):
         value = offsite_account.descriptor(self.manifest(['example.test']), 'hosting')
         with tempfile.TemporaryDirectory() as folder:

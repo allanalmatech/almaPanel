@@ -30,6 +30,8 @@ Since alpha.11 it also checks compact navigation:
 - Opening secondary tools from dashboard groups.
 - Search by name, description and category, result counts, the empty state, Clear search and Escape.
 - Breadcrumbs, page titles, active and `aria-current` indicators.
+- PHP version selection, Node.js/Python setup, application lifecycle output,
+  PEAR/Perl forms and the reviewed three-application installer catalog.
 - Dashboard layout at 800, 1024, 1280, 1440 and 1920 pixels: small groups share rows, large groups span them, rows have no gaps and pages have no horizontal overflow.
 - Desktop collapse to an icon rail, persisted across a reload.
 - The mobile drawer at 390 pixels: focus moves into it, Tab stays inside, Escape returns focus to the menu button, and the backdrop, close button and link navigation close it.
@@ -169,6 +171,28 @@ The VM runner enrolls both database engines through the installed CLI,
 checks the encrypted snapshot, and verifies restored data in a separate
 managed database. It checks the original data and rejects a repeated import
 into the populated destination. The live Amazon Linux run is pending.
+
+## Alpha.32 application runtime acceptance
+
+On each disposable supported host, run the optional runtime setup, then the
+full unit and browser suites. Installed acceptance must serve one Node Unix
+socket app and one Python WSGI app through separate managed domains, switch a
+website between every enrolled PHP profile, exercise lifecycle/status/logs and
+account suspension, and install one pure PEAR package and one pure Perl module.
+
+```bash
+sudo bash installer/enable-app-runtimes.sh
+sudo env PYTHONPATH=. python3 -m unittest tests.test_runtimes -v
+sudo env PYTHONPATH=. ALMA_RUNTIME_ACCEPTANCE=YES \
+  /opt/almapanel/venv/bin/python tests/installation/runtime_acceptance.py
+```
+
+The test must fail rather than skip when a capability advertised in
+`/etc/almapanel/runtimes.json` is missing. Native PECL extensions, arbitrary
+commands and package-manager flags are intentionally outside tenant scope.
+The December 13 Amazon Linux 2023 run passed PHP validation, Node.js and Python
+WSGI requests through generated systemd units, ACL-protected Unix sockets and
+Nginx, lifecycle restart/stop, and account-local PEAR and Perl installation.
 
 The local round trip used MariaDB 11.8, PostgreSQL 17 and real restic 0.18
 on private test ports. It checked wrong-password rejection, table rows

@@ -393,6 +393,10 @@ credentials go directly to the local agent and stay out of job payloads.
 | `/accounts/{id}/site-security?domain=…` | GET, POST | List site protections or set/remove a directory password or save an IP blocklist. |
 | `/accounts/{id}/metrics?domain=…` | GET | Show per-site access sample, or account processes when no domain is provided. |
 | `/accounts/{id}/php` | GET, POST | Read and set pool parameters. GET with `?view=log` returns the error tail. |
+| `/accounts/{id}/php-versions` | GET, POST | List root-enrolled PHP profiles and site assignments, or set `domain` and `version` for one website. |
+| `/accounts/{id}/applications` | GET, POST | List app/runtime/domain availability. POST actions are `create` (`runtime`, `version`, `app`, `entry`, `domain`), `start`, `stop`, `restart`, `status`, `logs` or `remove`. |
+| `/accounts/{id}/pear` | GET, POST | List account-local PEAR output, or `install`/`remove` one validated pure-PHP package name. |
+| `/accounts/{id}/perl` | GET, POST | List account-local Perl installation records, or `install` one validated `Module::Name`. |
 | `/accounts/{id}/git` | POST | Queue public HTTPS source staging to a new folder. |
 | `/accounts/{id}/wordpress` | POST | Install into an HTTPS website using an empty account database. |
 | `/accounts/{id}/easy-web` | POST | Install the checksum-pinned Easy Web release into an HTTPS website using an empty account database. |

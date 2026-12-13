@@ -956,11 +956,11 @@ async function appInstallerView(epoch) {
     const step = (done, title, detail) => `<li class="${done ? 'done' : 'todo'}"><strong>${done ? '✓' : '○'} ${title}</strong><br><small class="muted">${detail}</small></li>`;
     const checklist = `<section class="panel"><h2>Before you install</h2><ul class="checklist">
         ${step(sites.length > 0, 'A website with a certificate',
-            sites.length ? `Ready: ${sites.map(site => esc(site.name)).join(', ')}.`
+            sites.length ? `Eligible: ${sites.map(site => esc(site.name)).join(', ')}.`
             : websites.length ? `${websites.map(site => esc(site.name)).join(', ')} ${websites.length > 1 ? 'have' : 'has'} no active certificate yet. Add one under <a href="#tls">SSL/TLS</a>.`
             : 'Add a domain first, then a certificate under <a href="#tls">SSL/TLS</a>.')}
         ${step(sql.length > 0, 'A MariaDB database with a full-access user',
-            sql.length ? `Ready: ${sql.map(item => esc(item.database)).join(', ')}.`
+            sql.length ? `Available: ${sql.map(item => esc(item.database)).join(', ')}. The installer verifies that the selected database is empty.`
             : !databases.engines.includes('mariadb') ? 'MariaDB is not enabled on this server. Ask the server administrator to enable it.'
             : mariadb.length ? `${mariadb.map(item => esc(item.database)).join(', ')} ${mariadb.length > 1 ? 'have' : 'has'} no user with ALL PRIVILEGES. Add one under <a href="#databases">Databases</a> or use the <a href="#database-wizard">Database Wizard</a>.`
             : 'Create an empty database and a user with ALL PRIVILEGES in one go with the <a href="#database-wizard">Database Wizard</a>.')}
@@ -998,6 +998,105 @@ async function appInstallerView(epoch) {
     bindInstaller('wordpress-app', 'wordpress', 'WordPress administration');
     bindInstaller('easy-web', 'easy-web', 'Easy Web administration');
     bindInstaller('classicpress', 'classicpress', 'ClassicPress administration');
+}
+
+async function phpVersionsView(epoch) {
+    const base = boundAccount();
+    const data = await api(base + 'php-versions');
+    if (!activeView(epoch, base)) return;
+    const versions = Array.isArray(data.versions) ? data.versions : [];
+    const sites = Array.isArray(data.sites) ? data.sites : [];
+    view('PHP Version Manager', 'Choose the PHP runtime used by each website.',
+        `<section class="panel">${sites.length && versions.length ? `<form id="php-version-form">
+        <label>Website<select name="domain">${sites.map(site => `<option value="${esc(site.domain || site.name)}">${esc(site.domain || site.name)}${site.version ? ` · PHP ${esc(site.version)}` : ''}</option>`).join('')}</select></label>
+        <label>PHP version<select name="version">${versions.map(version => `<option value="${esc(version.version || version)}">PHP ${esc(version.version || version)}</option>`).join('')}</select></label>
+        <button type="submit">Apply PHP version</button></form>` : '<p>No websites or PHP runtimes are available for this account.</p>'}</section>`);
+    if (!$('#php-version-form')) return;
+    form('#php-version-form', async fields => {
+        const result = await api(base + 'php-versions', fields);
+        if (!activeView(epoch, base)) return;
+        notice(result.message);
+        await route();
+    });
+}
+
+async function applicationSetupView(epoch, runtime) {
+    const base = boundAccount();
+    const applications = await api(base + 'applications');
+    if (!activeView(epoch, base)) return;
+    const available = applications.runtimes?.[runtime] || (runtime === 'node' ? applications.node_versions : applications.python_versions);
+    const versions = Array.isArray(available) ? available : [];
+    const domains = Array.isArray(applications.domains) ? applications.domains : [];
+    const title = runtime === 'node' ? 'Setup Node.js App' : 'Setup Python App';
+    const runtimeName = runtime === 'node' ? 'Node.js' : 'Python';
+    const startup = runtime === 'node' ? 'app.js' : 'app:application';
+    view(title, `Create a supervised ${runtimeName} application for this hosting account.`,
+        `<section class="panel">${versions.length && domains.length ? `<form id="application-setup-form">
+        ${field('app', 'Application name', 'text', 'pattern="[a-z][a-z0-9-]{0,31}" maxlength="32" placeholder="my-app"')}
+        <label>Website<select name="domain">${domains.map(domain => `<option>${esc(domain)}</option>`).join('')}</select></label>
+        ${field('entry', runtime === 'node' ? 'JavaScript entry file under public_html' : 'WSGI module and callable under public_html', 'text', `maxlength="256" value="${startup}"`)}
+        <label>${runtimeName} version<select name="version">${versions.map(version => `<option value="${esc(version.version || version)}">${esc(version.version || version)}</option>`).join('')}</select></label>
+        <button type="submit">Create ${runtimeName} application</button></form>` : `<p>${versions.length ? 'Create an unused website before attaching an application.' : `No ${runtimeName} runtime is configured on this server.`}</p>`}</section>`);
+    if (!$('#application-setup-form')) return;
+    form('#application-setup-form', async fields => {
+        const result = await api(base + 'applications', {action: 'create', runtime, ...fields});
+        if (!activeView(epoch, base)) return;
+        notice(result.message);
+        location.hash = 'application-manager';
+    });
+}
+
+async function applicationManagerView(epoch) {
+    const base = boundAccount();
+    const data = await api(base + 'applications');
+    if (!activeView(epoch, base)) return;
+    const applications = Array.isArray(data) ? data : (Array.isArray(data.applications) ? data.applications : []);
+    view('Application Manager', 'Start, stop, inspect and remove Node.js and Python applications.',
+        `<section class="panel">${table(['Application', 'Runtime', 'Entry', 'State', 'Actions'], applications.map((item, index) => [
+            esc(item.app || item.name), esc(`${item.runtime} ${item.version || ''}`.trim()), esc(item.entry), esc(item.state || (item.enabled ? 'enabled' : 'stopped')),
+            `<button class="subtle" data-app-action="start" data-app-index="${index}">Start</button>
+             <button class="subtle" data-app-action="stop" data-app-index="${index}">Stop</button>
+             <button class="subtle" data-app-action="restart" data-app-index="${index}">Restart</button>
+             <button class="subtle" data-app-action="status" data-app-index="${index}">Status</button>
+             <button class="subtle" data-app-action="logs" data-app-index="${index}">Logs</button>
+             <button class="danger" data-app-action="remove" data-app-index="${index}">Remove</button>`
+        ]))}<pre id="application-output" tabindex="0">Select Status or Logs to inspect an application.</pre></section>`);
+    actionHandler($('#main'), '[data-app-action]', async button => {
+        const action = button.dataset.appAction;
+        const item = applications[Number(button.dataset.appIndex)];
+        const appName = item.app || item.name;
+        if (action === 'remove' && !await confirmed(`Remove application ${appName}?`)) return;
+        const result = await api(base + 'applications', {action, app: appName});
+        if (!activeView(epoch, base)) return;
+        if (action === 'status' || action === 'logs') {
+            $('#application-output').textContent = typeof result === 'string' ? result :
+                (Array.isArray(result.lines) ? result.lines.join('\n') : JSON.stringify(result, null, 2));
+        } else {
+            notice(result.message);
+            await route();
+        }
+    });
+}
+
+async function languagePackagesView(epoch, kind) {
+    const base = boundAccount();
+    const data = await api(base + kind);
+    if (!activeView(epoch, base)) return;
+    const pear = kind === 'pear';
+    const title = pear ? 'PHP PEAR Packages' : 'Perl Modules';
+    view(title, `Manage account-local ${pear ? 'PEAR packages' : 'Perl modules'} without changing system packages.`,
+        `<section class="panel"><h2>Installed ${pear ? 'packages' : 'modules'}</h2><pre>${esc(data.output || `No ${pear ? 'packages' : 'modules'} installed yet.`)}</pre>
+        <h2>${pear ? 'Change package' : 'Install module'}</h2><form id="language-package-form">
+        ${field('package', pear ? 'PEAR package name' : 'Perl module name', 'text', 'maxlength="180"')}
+        ${pear ? '<label>Action<select name="action"><option value="install">Install</option><option value="remove">Remove</option></select></label>' : ''}
+        <button type="submit">${pear ? 'Apply' : 'Install'}</button></form></section>`);
+    form('#language-package-form', async fields => {
+        const action = pear ? fields.action : 'install';
+        const result = await api(base + kind, {action, package: fields.package});
+        if (!activeView(epoch, base)) return;
+        notice(result.message || `${pear ? 'PEAR package' : 'Perl module'} operation completed.`);
+        await route();
+    });
 }
 
 async function preferencesView(epoch) {

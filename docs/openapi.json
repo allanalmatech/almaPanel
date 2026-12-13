@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "almaPanel API",
-    "version": "0.1.0-alpha.31",
+    "version": "0.1.0-alpha.32",
     "description": "Copyright 2026 Alma Tech Labs Inc. Hosting evaluation for Ubuntu 24.04 and Amazon Linux 2023.",
     "contact": {
       "name": "Alma Tech Labs Inc.",
@@ -4682,6 +4682,97 @@
         }
       }
     },
+    "/accounts/{id}/php-versions": {
+      "get": {
+        "summary": "List enrolled PHP runtimes and website assignments",
+        "security": [{"session": []}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "responses": {"200": {"description": "PHP runtime inventory"}, "default": {"description": "Operation rejected"}}
+      },
+      "post": {
+        "summary": "Select an enrolled PHP runtime for one website",
+        "security": [{"session": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["domain", "version"],
+          "properties": {"domain": {"type": "string"}, "version": {"type": "string", "pattern": "^[0-9][0-9A-Za-z._-]{0,31}$"}}
+        }}}},
+        "responses": {"200": {"description": "PHP runtime applied"}, "default": {"description": "Operation rejected"}}
+      }
+    },
+    "/accounts/{id}/applications": {
+      "get": {
+        "summary": "List applications, available runtimes and unused websites",
+        "security": [{"session": []}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "responses": {"200": {"description": "Application inventory"}, "default": {"description": "Operation rejected"}}
+      },
+      "post": {
+        "summary": "Create or control a supervised Node.js or Python application",
+        "security": [{"session": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["action", "app"],
+          "properties": {
+            "action": {"type": "string", "enum": ["create", "start", "stop", "restart", "status", "logs", "remove"]},
+            "app": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+            "runtime": {"type": "string", "enum": ["node", "python"]},
+            "version": {"type": "string", "pattern": "^[0-9][0-9A-Za-z._-]{0,31}$"},
+            "entry": {"type": "string", "maxLength": 256},
+            "domain": {"type": "string"}
+          }
+        }}}},
+        "responses": {"200": {"description": "Application operation result"}, "default": {"description": "Operation rejected"}}
+      }
+    },
+    "/accounts/{id}/pear": {
+      "get": {
+        "summary": "List account-local PEAR packages",
+        "security": [{"session": []}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "responses": {"200": {"description": "PEAR package output"}, "default": {"description": "Operation rejected"}}
+      },
+      "post": {
+        "summary": "Install or remove an account-local pure PHP PEAR package",
+        "security": [{"session": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["action", "package"],
+          "properties": {"action": {"type": "string", "enum": ["install", "remove"]}, "package": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"}}
+        }}}},
+        "responses": {"200": {"description": "PEAR operation result"}, "default": {"description": "Operation rejected"}}
+      }
+    },
+    "/accounts/{id}/perl": {
+      "get": {
+        "summary": "List account-local Perl modules",
+        "security": [{"session": []}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+        "responses": {"200": {"description": "Perl module output"}, "default": {"description": "Operation rejected"}}
+      },
+      "post": {
+        "summary": "Install an account-local Perl module",
+        "security": [{"session": []}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["action", "package"],
+          "properties": {"action": {"type": "string", "enum": ["install"]}, "package": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9_]*(?:::[A-Z][A-Za-z0-9_]*){0,15}$"}}
+        }}}},
+        "responses": {"200": {"description": "Perl operation result"}, "default": {"description": "Operation rejected"}}
+      }
+    },
     "/accounts/{id}/php": {
       "get": {
         "summary": "Read PHP settings or recent PHP errors",
@@ -5010,6 +5101,9 @@
                     "type": "string",
                     "format": "password",
                     "writeOnly": true
+                  },
+                  "db_user": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -5020,6 +5114,7 @@
                   "username",
                   "email",
                   "password",
+                  "db_user",
                   "db_password"
                 ]
               }

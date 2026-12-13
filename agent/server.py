@@ -11,12 +11,13 @@ from pathlib import Path
 import pwd
 import socket
 import socketserver
+import stat
 import struct
 import subprocess
 import tempfile
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, mail, metrics, php_settings, sftp_access, site_options, site_security, sites
+from agent import databases, dns, files, file_tools, mail, metrics, php_settings, runtimes, sftp_access, site_options, site_security, sites
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -28,9 +29,15 @@ PHP_RUN = os.environ.get('ALMA_PHP_RUN', '/run/php')
 WEB_USER = os.environ.get('ALMA_WEB_USER', 'www-data')
 SERVICES = {'nginx', PHP_UNIT}
 
+
+def runtime_capabilities():
+    legacy = runtimes.fallback(PHP_UNIT, PHP_BIN, PHP_POOL, PHP_RUN, WEB_USER)
+    return runtimes.load(runtimes.CAPABILITIES, legacy, WEB_USER)
+
 def run(argv, *, timeout=120, **kw):
+    environment = kw.pop('env', {'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LANG':'C.UTF-8'})
     return subprocess.run(argv,check=True,capture_output=True,text=True,timeout=timeout,
-                          env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LANG':'C.UTF-8'},**kw).stdout
+                          env=environment,**kw).stdout
 
 def atomic(path,content,mode=0o600, *, group=None):
     fd,tmp=tempfile.mkstemp(dir=path.parent,prefix='.alma-')
@@ -51,13 +58,18 @@ def save(data): atomic(REGISTRY,json.dumps(data,indent=2))
 def vhost(account,host,suspended=False):
     return sites.render(BASE, PHP_RUN, account, host, {}, suspended)
 
-def php_pool(account, settings=None):
+def php_pool(account, settings=None, version=None, capabilities=None):
     name(account)
     values = php_settings.settings(settings) if settings else php_settings.DEFAULTS
+    if capabilities is None:
+        socket_path = f'{PHP_RUN}/alma-{account}.sock'
+    else:
+        version = runtimes.php_version(version, capabilities)
+        socket_path = runtimes.php_socket(account, version, capabilities)
     return f"""[alma-{account}]
 user = ap_{account}
 group = ap_{account}
-listen = {PHP_RUN}/alma-{account}.sock
+listen = {socket_path}
 listen.owner = {WEB_USER}
 listen.group = {WEB_USER}
 listen.mode = 0600
@@ -99,6 +111,56 @@ def configs(changes,service,validator):
         except Exception: logging.exception('Configuration rollback reload failed')
         raise
 
+
+def php_configs(changes, versions, capabilities):
+    """Validate every affected FPM daemon before reloading any of them."""
+    originals = {path: path.read_text() if path.exists() else None for path in changes}
+    profiles = [capabilities['php'][version] for version in sorted(set(versions))]
+    try:
+        for path, content in changes.items():
+            if content is None:
+                path.unlink(missing_ok=True)
+            else:
+                atomic(path, content, 0o644)
+        for profile in profiles:
+            run([profile['binary'], '-t'])
+        for unit in dict.fromkeys(profile['unit'] for profile in profiles):
+            run(['/usr/bin/systemctl', 'reload', unit])
+    except BaseException:
+        for path, content in originals.items():
+            if content is None:
+                path.unlink(missing_ok=True)
+            else:
+                atomic(path, content, 0o644)
+        try:
+            for profile in profiles:
+                run([profile['binary'], '-t'])
+            for unit in dict.fromkeys(profile['unit'] for profile in profiles):
+                run(['/usr/bin/systemctl', 'reload', unit])
+        except Exception:
+            logging.exception('PHP configuration rollback reload failed')
+        raise
+
+
+def unit_config(path, content):
+    original = path.read_text() if path.exists() else None
+    try:
+        if content is None:
+            path.unlink(missing_ok=True)
+        else:
+            atomic(path, content, 0o644)
+        run(['/usr/bin/systemctl', 'daemon-reload'])
+    except BaseException:
+        if original is None:
+            path.unlink(missing_ok=True)
+        else:
+            atomic(path, original, 0o644)
+        try:
+            run(['/usr/bin/systemctl', 'daemon-reload'])
+        except Exception:
+            logging.exception('Systemd unit rollback reload failed')
+        raise
+
 def account_create(account, *, retry=False):
     name(account)
     data=registry()
@@ -117,8 +179,11 @@ def account_create(account, *, retry=False):
     except KeyError: pass
     else: raise ValueError('Linux group already exists. Reconcile the account on the server before retrying.')
     home=BASE/account
-    pool = PHP_POOL / f'alma-{account}.conf'
-    if any(os.path.lexists(path) for path in (home, pool, Path(PHP_RUN) / f'alma-{account}.sock')):
+    capabilities = runtime_capabilities()
+    version = capabilities['default_php']
+    pool = runtimes.php_pool_path(account, version, capabilities)
+    socket_path = Path(runtimes.php_socket(account, version, capabilities))
+    if any(os.path.lexists(path) for path in (home, pool, socket_path)):
         raise ValueError('Account home or PHP pool already exists. Reconcile it on the server before retrying.')
     if not account_files_writable():
         raise ValueError('The agent sees /etc as read-only. Apply the provisioning service update before retrying.')
@@ -140,7 +205,8 @@ def account_create(account, *, retry=False):
         # Grant only the web-server read/traverse ACL; other tenants have no access.
         run(['/usr/bin/setfacl','-m',f'u:{WEB_USER}:--x',str(home)])
         run(['/usr/bin/setfacl','-m',f'u:{WEB_USER}:r-x,d:u:{WEB_USER}:r-x',str(home/'public_html')])
-        configs({pool:php_pool(account)},PHP_UNIT,[PHP_BIN,'-t'])
+        php_configs({pool: php_pool(account, version=version, capabilities=capabilities)},
+                    [version], capabilities)
         data[account]['state']='active';save(data)
         return {'message':'Linux account and PHP-FPM pool provisioned.'}
     except Exception:
@@ -171,9 +237,10 @@ def files_argv(account, home, request):
 
 
 def tenant_files(account, tenant, home, request):
+    timeout = 140 if request.get('action') in ('wordpress_install', 'easy_web_install', 'classicpress_install') else 90
     child = subprocess.run(
         files_argv(account, home, request), input=json.dumps(request), capture_output=True,
-        text=True, timeout=90, user=tenant.pw_uid, group=tenant.pw_gid, extra_groups=[],
+        text=True, timeout=timeout, user=tenant.pw_uid, group=tenant.pw_gid, extra_groups=[],
         umask=0o027, cwd=home, env={'PATH': '/usr/bin:/bin', 'HOME': str(home.parent), 'LANG': 'C.UTF-8'},
     )
     result = json.loads(child.stdout)
@@ -184,8 +251,31 @@ def tenant_files(account, tenant, home, request):
 
 def site_configs(account, meta, suspended=False):
     metrics.LOG_DIR.mkdir(exist_ok=True, mode=0o750)
-    return {sites.site_path(host): sites.render(BASE, PHP_RUN, account, host, meta, suspended)
+    capabilities = runtime_capabilities()
+    sockets = {version: runtimes.php_socket(account, version, capabilities)
+               for version in capabilities['php']}
+    sockets[None] = sockets[capabilities['default_php']]
+    return {sites.site_path(host): sites.render(BASE, sockets, account, host, meta, suspended)
             for host in meta['domains']}
+
+
+def account_php_versions(meta, capabilities):
+    versions = {capabilities['default_php']}
+    versions.update(site.get('php_version') for site in meta.get('sites', {}).values()
+                    if site.get('php_version'))
+    return versions
+
+
+def php_pool_changes(account, before, after, capabilities, settings=None):
+    old = account_php_versions(before, capabilities)
+    new = account_php_versions(after, capabilities)
+    values = settings if settings is not None else after.get('php')
+    configure = new if settings is not None else new - old
+    changes = {runtimes.php_pool_path(account, version, capabilities):
+               php_pool(account, values, version, capabilities) for version in configure}
+    for version in old - new:
+        changes[runtimes.php_pool_path(account, version, capabilities)] = None
+    return changes, old | new
 
 
 def apply_sites(account, data, before):
@@ -242,6 +332,8 @@ def manage_site(operation, account, data, args):
                 return {'message': 'Unprovisioned domain reservation released.'}
             raise ValueError('Domain does not belong to this account.')
         if operation == 'domain.edit':
+            if site.get('proxy_app') and args.get('kind', 'site') != 'site':
+                raise ValueError('Remove the attached application before changing this website type.')
             meta['sites'][host] = sites.settings(meta, host, args)
             validate_site_root(account, meta['sites'][host])
         elif operation == 'domain.primary':
@@ -249,6 +341,8 @@ def manage_site(operation, account, data, args):
                 raise ValueError('Choose a website as the primary domain.')
             meta['primary'] = host
         elif operation == 'domain.remove':
+            if site.get('proxy_app'):
+                raise ValueError('Remove the attached application before removing this website.')
             if any(sites.site_for(meta, other).get('kind') == 'alias' and
                    sites.site_for(meta, other).get('target') == host for other in meta['domains']):
                 raise ValueError('Remove the aliases for this website first.')
@@ -276,7 +370,17 @@ def manage_site(operation, account, data, args):
         else:
             raise ValueError('Domain operation not allowed.')
     meta['primary'] = sites.primary(meta)
-    apply_sites(account, data, before)
+    capabilities = runtime_capabilities()
+    changes, affected = php_pool_changes(account, before, meta, capabilities)
+    if changes:
+        php_configs(changes, affected, capabilities)
+    try:
+        apply_sites(account, data, before)
+    except Exception:
+        if changes:
+            rollback, affected = php_pool_changes(account, meta, before, capabilities)
+            php_configs(rollback, affected, capabilities)
+        raise
     if operation == 'domain.remove':
         for rule in site.get('privacy', {}).values():
             (site_security.AUTH_ROOT / host / (rule['id'] + '.passwd')).unlink(missing_ok=True)
@@ -433,6 +537,8 @@ def install_wordpress(account, data, args, application='wordpress'):
     setting = sites.site_for(meta, host)
     if host not in meta['domains'] or setting.get('kind', 'site') != 'site':
         raise ValueError('Select a website you own.')
+    if setting.get('proxy_app'):
+        raise ValueError('Remove the attached application before installing a CMS on this website.')
     if setting.get('privacy'):
         raise ValueError('Remove directory privacy rules before switching this document root.')
     certificate = sites.certificate_status(host, meta, run)
@@ -487,6 +593,249 @@ def install_wordpress(account, data, args, application='wordpress'):
     return {'message': f'{product} {VERSION} installed.', 'url': 'https://' + host + '/wp-admin/'}
 
 
+def validate_owned_entry(root, entry, uid, suffix):
+    entry = runtimes.relative_file(entry, suffix)
+    rootfd = os.open(root, file_tools.NOFOLLOW_DIR)
+    try:
+        parts = file_tools.components(entry)
+        parent = file_tools.directory(rootfd, parts[:-1])
+        try:
+            fd = os.open(parts[-1], file_tools.NOFOLLOW_FILE, dir_fd=parent)
+            try:
+                details = file_tools.regular(fd)
+                if details.st_uid != uid:
+                    raise ValueError('Application entry file must be owned by the account.')
+            finally:
+                os.close(fd)
+        finally:
+            os.close(parent)
+    finally:
+        os.close(rootfd)
+    return entry
+
+
+def app_definition(args, capabilities, root, tenant):
+    kind = args.get('runtime')
+    version = args.get('version')
+    if kind not in ('node', 'python') or version not in capabilities[kind]:
+        raise ValueError('Choose an installed Node or Python runtime.')
+    entry = args.get('entry')
+    if kind == 'node':
+        entry = validate_owned_entry(root, entry, tenant.pw_uid, '.js')
+    else:
+        module, callable_name = runtimes.python_entry(entry)
+        validate_owned_entry(root, module.replace('.', '/') + '.py', tenant.pw_uid, '.py')
+    if type(args.get('enabled', True)) is not bool:
+        raise ValueError('App enabled state must be on or off.')
+    host = domain(args.get('domain'))
+    return {'runtime': kind, 'version': version, 'entry': entry, 'domain': host,
+            'enabled': args.get('enabled', True)}
+
+
+def app_details(account, app, definition):
+    return {'name': app, **definition, 'proxy': runtimes.proxy_metadata(account, app)}
+
+
+def sync_apps(account, meta, active):
+    for app, definition in sorted(meta.get('apps', {}).items()):
+        unit = runtimes.app_unit_name(account, app)
+        action = 'start' if active and definition.get('enabled', True) else 'stop'
+        run(['/usr/bin/systemctl', action, unit], timeout=30)
+
+
+def manage_app(operation, account, data, args):
+    from copy import deepcopy
+    meta = data[account]
+    apps = meta.setdefault('apps', {})
+    if operation == 'app.list':
+        return {'apps': [app_details(account, app, definition)
+                         for app, definition in sorted(apps.items())],
+                'domains': [host for host in meta['domains']
+                            if sites.site_for(meta, host).get('kind', 'site') == 'site'
+                            and not sites.site_for(meta, host).get('application')
+                            and not sites.site_for(meta, host).get('proxy_app')]}
+    app = runtimes.slug(args.get('app'))
+    unit = runtimes.app_unit_name(account, app)
+    path = runtimes.SYSTEMD / unit
+    if operation in ('app.start', 'app.stop', 'app.restart'):
+        if app not in apps:
+            raise ValueError('Application not found.')
+        action = operation.split('.')[1]
+        before = deepcopy(meta)
+        apps[app]['enabled'] = action != 'stop'
+        changed = deepcopy(meta)
+        try:
+            if action == 'start':
+                run(['/usr/bin/systemctl', action, unit], timeout=30)
+                apply_sites(account, data, before)
+            else:
+                apply_sites(account, data, before)
+                run(['/usr/bin/systemctl', action, unit], timeout=30)
+        except Exception:
+            meta.clear(); meta.update(before)
+            try:
+                if action == 'start': run(['/usr/bin/systemctl', 'stop', unit], timeout=30)
+                apply_sites(account, data, changed)
+            except Exception: logging.exception('Application site rollback failed')
+            raise
+        return {'message': f'Application {action} requested.'}
+    if operation == 'app.status':
+        if app not in apps:
+            raise ValueError('Application not found.')
+        try:
+            state = run(['/usr/bin/systemctl', 'is-active', unit], timeout=10).strip()
+        except subprocess.CalledProcessError:
+            state = 'inactive'
+        return {**app_details(account, app, apps[app]), 'state': state}
+    if operation == 'app.logs':
+        if app not in apps:
+            raise ValueError('Application not found.')
+        count = args.get('lines', 100)
+        if type(count) is not int or not 1 <= count <= 200:
+            raise ValueError('Log line count must be between 1 and 200.')
+        output = run(['/usr/bin/journalctl', '--no-pager', '-o', 'short-iso', '-n', str(count),
+                      '--unit', unit], timeout=15)
+        return {'lines': output[-65536:].splitlines()[-count:]}
+    before_meta = deepcopy(meta)
+    before = dict(apps)
+    if operation == 'app.remove':
+        if app not in apps:
+            raise ValueError('Application not found.')
+        original_unit = path.read_text() if path.exists() else None
+        was_enabled = apps[app].get('enabled', True)
+        run(['/usr/bin/systemctl', 'stop', unit], timeout=30)
+        host = apps[app]['domain']
+        del apps[app]
+        meta.setdefault('sites', {}).setdefault(host, {}).pop('proxy_app', None)
+        try:
+            apply_sites(account, data, before_meta)
+            unit_config(path, None)
+        except Exception:
+            meta.clear(); meta.update(before_meta)
+            try:
+                unit_config(path, original_unit)
+                if was_enabled:
+                    run(['/usr/bin/systemctl', 'start', unit], timeout=30)
+                apply_sites(account, data, {**meta, 'apps': before})
+            except Exception:
+                logging.exception('Application removal rollback failed')
+            raise
+        return {'message': 'Application removed.'}
+    if operation not in ('app.create', 'app.edit'):
+        raise ValueError('Application operation not allowed.')
+    if (operation == 'app.create') == (app in apps):
+        raise ValueError('Application already exists.' if app in apps else 'Application not found.')
+    tenant = pwd.getpwnam('ap_' + account)
+    root = BASE / account / 'public_html'
+    capabilities = runtime_capabilities()
+    definition = app_definition(args, capabilities, root, tenant)
+    host = definition['domain']
+    if host not in meta['domains'] or sites.site_for(meta, host).get('kind', 'site') != 'site':
+        raise ValueError('Choose a website owned by this account.')
+    current = sites.site_for(meta, host)
+    if current.get('application') or any(item.get('domain') == host and name_ != app
+                                         for name_, item in apps.items()):
+        raise ValueError('That website already has an application.')
+    content = runtimes.render_unit(account, app, definition, capabilities, root,
+                                   ROOT / 'agent/wsgi_runner.py')
+    original_unit = path.read_text() if path.exists() else None
+    if operation == 'app.edit':
+        old_host = apps[app]['domain']
+        meta.setdefault('sites', {}).setdefault(old_host, {}).pop('proxy_app', None)
+    apps[app] = definition
+    meta.setdefault('sites', {}).setdefault(host, {})['proxy_app'] = app
+    changed = deepcopy(meta)
+    try:
+        unit_config(path, content)
+        action = ('restart' if operation == 'app.edit' else 'start') if definition['enabled'] else 'stop'
+        run(['/usr/bin/systemctl', action, unit], timeout=30)
+        apply_sites(account, data, before_meta)
+    except Exception:
+        meta.clear(); meta.update(before_meta)
+        try:
+            run(['/usr/bin/systemctl', 'stop', unit], timeout=30)
+            unit_config(path, original_unit)
+            if operation == 'app.edit' and before[app].get('enabled', True):
+                run(['/usr/bin/systemctl', 'start', unit], timeout=30)
+            apply_sites(account, data, changed)
+        except Exception:
+            logging.exception('Application rollback failed')
+        raise
+    return {'message': 'Application configuration applied.',
+            'app': app_details(account, app, definition)}
+
+
+def local_package_root(account, kind, tenant):
+    root = BASE / account / 'runtime' / kind
+    try:
+        root.mkdir(mode=0o750)
+    except FileExistsError:
+        details = root.lstat()
+        if not stat.S_ISDIR(details.st_mode) or details.st_uid != tenant.pw_uid:
+            raise ValueError('Invalid account package storage.')
+    else:
+        os.chown(root, tenant.pw_uid, tenant.pw_gid)
+    return root
+
+
+def package_run(account, kind, action, args):
+    capabilities = runtime_capabilities()
+    tool = capabilities.get(kind)
+    if not tool:
+        raise ValueError(f'{kind.title()} package management is not installed.')
+    tenant = pwd.getpwnam('ap_' + account)
+    root = local_package_root(account, kind, tenant)
+    env = {'PATH': '/usr/bin:/bin', 'HOME': str(root), 'LANG': 'C.UTF-8'}
+    if kind == 'pear':
+        directories = ('php_dir', 'data_dir', 'doc_dir', 'test_dir', 'cache_dir', 'download_dir', 'temp_dir', 'bin_dir')
+        argv = [tool['binary']]
+        for setting in directories:
+            argv.extend(['-d', f'{setting}={root / setting}'])
+        if action == 'list':
+            argv.append('list')
+        elif action in ('install', 'remove'):
+            argv.extend([action, runtimes.package(args.get('package'), 'pear')])
+        else:
+            raise ValueError('PEAR operation not allowed.')
+        argv = ['/usr/bin/timeout', '--signal=TERM', '--kill-after=5', '115', *argv]
+        output = run(argv, timeout=125, user=tenant.pw_uid, group=tenant.pw_gid,
+                     extra_groups=[], cwd=root, env=env)
+        return {'output': output[-65536:]}
+    if action == 'remove':
+        raise ValueError('Safe local Perl package removal is not supported.')
+    if action == 'install':
+        package = runtimes.package(args.get('package'), 'perl')
+        env.update({'SHELL': '/bin/sh', 'PERL_MM_USE_DEFAULT': '1', 'NONINTERACTIVE_TESTING': '1',
+                    'AUTOMATED_TESTING': '1'})
+        if Path(tool['binary']).name == 'cpan':
+            argv = [tool['binary'], '-T', '-I', package]
+        else:
+            argv = [tool['binary'], '--notest', '--local-lib-contained', str(root), package]
+        argv = ['/usr/bin/timeout', '--signal=TERM', '--kill-after=5', '115', *argv]
+        output = run(argv,
+                     timeout=125, user=tenant.pw_uid, group=tenant.pw_gid,
+                     extra_groups=[], cwd=root, env=env)
+        return {'output': output[-65536:]}
+    if action != 'list':
+        raise ValueError('Perl operation not allowed.')
+    indexes = []
+    for parent, directories, names in os.walk(root, followlinks=False):
+        directories[:] = [item for item in directories if not (Path(parent) / item).is_symlink()]
+        if 'perllocal.pod' in names:
+            indexes.append(Path(parent) / 'perllocal.pod')
+    output = bytearray()
+    for listing in sorted(indexes):
+        fd = os.open(listing, file_tools.NOFOLLOW_FILE)
+        with os.fdopen(fd, 'rb') as source:
+            details = file_tools.regular(source.fileno())
+            if details.st_uid != tenant.pw_uid:
+                raise ValueError('Perl package index has unexpected ownership.')
+            source.seek(max(0, details.st_size - 65536))
+            output.extend(source.read(65536))
+            output.extend(b'\n')
+    return {'output': bytes(output[-65536:]).decode(errors='replace')}
+
+
 def dispatch(operation,args):
     if operation == 'dns.lookup':
         return dns.lookup(args.get('domain'), args.get('kind'), run)
@@ -502,6 +851,12 @@ def dispatch(operation,args):
             raise ValueError('Configure the off-site repository first.')
         run(['/usr/bin/systemctl', '--no-block', 'start', 'almapanel-offsite-backup.service'], timeout=10)
         return {'message': 'Off-site backup requested. Refresh status to track the run.'}
+    if operation == 'runtime.list':
+        capabilities = runtime_capabilities()
+        return {'default_php': capabilities['default_php'],
+                'php': sorted(capabilities['php']), 'node': sorted(capabilities['node']),
+                'python': sorted(capabilities['python']),
+                'pear': capabilities['pear'] is not None, 'perl': capabilities['perl'] is not None}
     if operation=='system.stats':
         import shutil
         mem={k:int(v.split()[0])*1024 for k,v in (line.split(':',1) for line in Path('/proc/meminfo').read_text().splitlines())}
@@ -533,6 +888,7 @@ def dispatch(operation,args):
         meta['state'] = state
         try:
             sftp_access.sync(account, meta, atomic)
+            sync_apps(account, meta, state == 'active')
             if mail_settings:
                 mail.apply(data, mail_settings, run, atomic, save)
             else:
@@ -541,29 +897,63 @@ def dispatch(operation,args):
             meta['state'] = previous
             try:
                 sftp_access.sync(account, meta, atomic)
+                sync_apps(account, meta, previous == 'active')
             finally:
                 configs(site_configs(account, meta, suspended=previous == 'suspended'), 'nginx', ['/usr/sbin/nginx', '-t'])
             raise
         return {'message': 'Hosting access changed. Existing sessions may finish.'}
     if data[account]['state']!='active': raise ValueError('Account suspended.')
-    if operation in ('php.get', 'php.settings', 'php.log'):
+    if operation in ('php.get', 'php.settings', 'php.version', 'php.log'):
         meta = data[account]
+        capabilities = runtime_capabilities()
         if operation == 'php.get':
-            return {'settings': meta.get('php', php_settings.DEFAULTS), 'version': '8.3'}
+            return {'settings': meta.get('php', php_settings.DEFAULTS),
+                    'version': capabilities['default_php'],
+                    'versions': sorted(capabilities['php']),
+                    'sites': {host: sites.site_for(meta, host).get('php_version', capabilities['default_php'])
+                              for host in meta['domains']
+                              if sites.site_for(meta, host).get('kind', 'site') == 'site'
+                              and not sites.site_for(meta, host).get('proxy_app')}}
         if operation == 'php.log':
             tenant = pwd.getpwnam('ap_' + account)
             return php_settings.error_tail(BASE / account, tenant.pw_uid)
+        if operation == 'php.version':
+            from copy import deepcopy
+            host = domain(args.get('domain'))
+            if host not in meta['domains'] or sites.site_for(meta, host).get('kind', 'site') != 'site':
+                raise ValueError('Select a website owned by this account.')
+            version = runtimes.php_version(args.get('version'), capabilities)
+            before = deepcopy(meta)
+            meta.setdefault('sites', {}).setdefault(host, {})['php_version'] = version
+            changes, affected = php_pool_changes(account, before, meta, capabilities)
+            php_configs(changes, affected, capabilities)
+            try:
+                apply_sites(account, data, before)
+            except Exception:
+                rollback, affected = php_pool_changes(account, meta, before, capabilities)
+                php_configs(rollback, affected, capabilities)
+                raise
+            return {'message': 'Website PHP version applied.', 'version': version}
         values = php_settings.settings(args.get('settings'))
         original = meta.get('php')
-        pool = PHP_POOL / f'alma-{account}.conf'
-        configs({pool: php_pool(account, values)}, PHP_UNIT, [PHP_BIN, '-t'])
+        changes, affected = php_pool_changes(account, meta, meta, capabilities, values)
+        php_configs(changes, affected, capabilities)
         meta['php'] = values
         try:
             apply_sites(account, data, {**meta, 'php': original})
         except Exception:
-            configs({pool: php_pool(account, original)}, PHP_UNIT, [PHP_BIN, '-t'])
+            rollback, affected = php_pool_changes(account, meta, meta, capabilities,
+                                                   original or php_settings.DEFAULTS)
+            php_configs(rollback, affected, capabilities)
             raise
         return {'message': 'PHP settings applied.'}
+    if operation in {'app.list', 'app.create', 'app.edit', 'app.remove', 'app.start',
+                     'app.stop', 'app.restart', 'app.status', 'app.logs'}:
+        return manage_app(operation, account, data, args)
+    if operation in {'pear.list', 'pear.install', 'pear.remove'}:
+        return package_run(account, 'pear', operation.split('.', 1)[1], args)
+    if operation in {'perl.list', 'perl.install'}:
+        return package_run(account, 'perl', operation.split('.', 1)[1], args)
     if operation.startswith('mail.'):
         return mail.manage(operation, account, data, args, run, atomic, save)
     if operation.startswith('sftp.'):

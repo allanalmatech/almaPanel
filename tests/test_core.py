@@ -242,10 +242,12 @@ class Provisioning(unittest.TestCase):
     def test_retry_refuses_partial_linux_setup(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
+            capabilities = agent.runtimes.fallback('php-fpm', '/usr/sbin/php-fpm', base, temp, 'www-data')
             (base / 'sample').mkdir()
             state = {'sample': {'state': 'failed', 'domains': []}}
             with patch.multiple(agent, BASE=base, PHP_POOL=base, PHP_RUN=temp), \
-                    patch('agent.server.registry', return_value=state), \
+                     patch('agent.server.registry', return_value=state), \
+                     patch('agent.server.runtime_capabilities', return_value=capabilities), \
                     patch('agent.server.pwd.getpwnam', side_effect=KeyError), \
                     patch('agent.server.grp.getgrnam', side_effect=KeyError), patch('agent.server.run') as run:
                 with self.assertRaisesRegex(ValueError, 'home or PHP pool already exists'):
@@ -255,13 +257,15 @@ class Provisioning(unittest.TestCase):
     def test_retry_clean_account_sets_home_mode_under_service_umask(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
+            capabilities = agent.runtimes.fallback('php-fpm', '/usr/sbin/php-fpm', base, temp, 'www-data')
             state = {'sample': {'state': 'failed', 'domains': []}}
             user = SimpleNamespace(pw_uid=os.getuid(), pw_gid=os.getgid())
             with patch.multiple(agent, BASE=base, PHP_POOL=base, PHP_RUN=temp), \
-                    patch('agent.server.registry', return_value=state), patch('agent.server.save'), \
+                     patch('agent.server.registry', return_value=state), patch('agent.server.save'), \
+                     patch('agent.server.runtime_capabilities', return_value=capabilities), \
                     patch('agent.server.pwd.getpwnam', side_effect=[KeyError, user]), \
                     patch('agent.server.grp.getgrnam', side_effect=KeyError), patch('agent.server.os.chown'), \
-                    patch('agent.server.run'), patch('agent.server.configs'), \
+                     patch('agent.server.run'), patch('agent.server.php_configs'), \
                     patch('agent.server.account_files_writable', return_value=True):
                 previous_umask = os.umask(0o077)
                 try:

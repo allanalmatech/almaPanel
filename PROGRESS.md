@@ -529,3 +529,15 @@ remote domains are absent from that map, so delivery follows public MX records.
   lock, applies services while suspended and retains failures for reconciliation.
 - Added unit coverage for archive safety, race checks, schedule remapping,
   ordered completion and failure state, plus real-restic complete staging.
+
+## 2026-12-12 · 0.1.0-alpha.32 application runtimes
+
+- Added root-controlled PHP, Node.js, Python, PEAR and Perl capability profiles.
+- Added per-website PHP pool selection with legacy socket compatibility and
+  all-validator-before-reload rollback behavior.
+- Added account-UID Node and Python services over Unix sockets, hardened units,
+  Nginx proxying, lifecycle/status/log controls and suspension coupling.
+- Added account-local PEAR and Perl package trees and completed the Software
+  dashboard routes for all requested runtime tools.
+- Passed 177 Linux tests and installed Amazon Linux acceptance for generated
+  Node.js/Python units, Unix-socket Nginx proxying, PEAR and Perl packages.

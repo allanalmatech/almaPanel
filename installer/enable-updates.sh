@@ -63,7 +63,7 @@ with (updater.STATE / "lock").open("w") as lock:
         raise SystemExit(f"almaPanel update stopped. {error}") from None
 PY
 if [[ $SOURCE != /opt/almapanel ]]; then
- for helper in updater.py update.sh healthcheck.sh backup.sh enable-databases.sh enable-dns.sh enable-domain-verification.sh enable-site-tls.sh enable-sftp.sh enable-mail.sh enable-spam.sh mail_spam.py mail-dkim.sh mail_dkim.py renew-site-tls.sh enable-offsite-backup.sh backup_stream.py offsite_account.py offsite_database.py offsite_dns.py offsite_mail.py offsite_backup.py; do
+  for helper in updater.py update.sh healthcheck.sh backup.sh enable-app-runtimes.sh enable-databases.sh enable-dns.sh enable-domain-verification.sh enable-site-tls.sh enable-sftp.sh enable-mail.sh enable-spam.sh mail_spam.py mail-dkim.sh mail_dkim.py renew-site-tls.sh enable-offsite-backup.sh backup_stream.py offsite_account.py offsite_database.py offsite_dns.py offsite_mail.py offsite_backup.py; do
   install -m 644 "$SOURCE/installer/$helper" "/opt/almapanel/installer/$helper"
  done
  install -m 644 "$SOURCE"/services/systemd/almapanel-site-tls.{timer,service} /opt/almapanel/services/systemd/

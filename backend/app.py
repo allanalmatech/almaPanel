@@ -259,6 +259,14 @@ def api(env, body, db, headers):
             return hosting.site_options(db, user, account, method, env, body, ip)
         if action == 'php':
             return hosting.php(db, user, account, method, env, body, ip)
+        if action == 'php-versions':
+            return hosting.php_versions(db, user, account, method, body, ip)
+        if action == 'applications':
+            return hosting.applications(db, user, account, method, body, ip)
+        if action == 'pear':
+            return hosting.packages(db, user, account, method, body, ip, 'pear')
+        if action == 'perl':
+            return hosting.packages(db, user, account, method, body, ip, 'perl')
         if action == 'tls':
             return hosting.tls(db, user, account, method, body, ip)
         if action == 'databases':

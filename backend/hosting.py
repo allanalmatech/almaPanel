@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
 """Session-authorized routes for tenant hosting tools."""
+import re
 import secrets
 import time
 from urllib.parse import parse_qs
@@ -19,6 +20,13 @@ def allowed(body, names):
     if not isinstance(action, str) or action not in names:
         raise c.Problem('Choose a supported operation.')
     return action
+
+
+def text_field(body, name, *, maximum=255):
+    value = body.get(name)
+    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+        raise c.Problem(f'Enter a valid {name.replace("_", " ")}.')
+    return value.strip()
 
 
 def files(db, user, account, method, env, body, ip):
@@ -189,37 +197,29 @@ def metrics(db, account, env):
     find_domain(db, account, host)
     return c.rpc('metrics.web', name=account['name'], domain=host)
 
-def wordpress(db, user, account, body, ip):
+CMS_FIELDS = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
+
+
+def cms_install(db, user, account, body, ip, operation):
     host = c.domain(body.get('domain'))
     find_domain(db, account, host)
     require_domain_proof(db, user, account, host)
-    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
-    values = {key: body.get(key) for key in keys}
-    result = c.rpc('wordpress.install', name=account['name'], domain=host, **values)
-    c.audit(db, user['id'], 'wordpress.install', host, ip)
+    values = {key: body.get(key) for key in CMS_FIELDS}
+    result = c.rpc(operation, name=account['name'], domain=host, **values)
+    c.audit(db, user['id'], operation, host, ip)
     return result
+
+
+def wordpress(db, user, account, body, ip):
+    return cms_install(db, user, account, body, ip, 'wordpress.install')
 
 
 def easy_web(db, user, account, body, ip):
-    host = c.domain(body.get('domain'))
-    find_domain(db, account, host)
-    require_domain_proof(db, user, account, host)
-    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
-    values = {key: body.get(key) for key in keys}
-    result = c.rpc('easy_web.install', name=account['name'], domain=host, **values)
-    c.audit(db, user['id'], 'easy_web.install', host, ip)
-    return result
+    return cms_install(db, user, account, body, ip, 'easy_web.install')
 
 
 def classicpress(db, user, account, body, ip):
-    host = c.domain(body.get('domain'))
-    find_domain(db, account, host)
-    require_domain_proof(db, user, account, host)
-    keys = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
-    values = {key: body.get(key) for key in keys}
-    result = c.rpc('classicpress.install', name=account['name'], domain=host, **values)
-    c.audit(db, user['id'], 'classicpress.install', host, ip)
-    return result
+    return cms_install(db, user, account, body, ip, 'classicpress.install')
 
 
 def php(db, user, account, method, env, body, ip):
@@ -229,6 +229,70 @@ def php(db, user, account, method, env, body, ip):
     fields = {key: body.get(key) for key in ('memory_mib', 'upload_mib', 'execution_seconds', 'show_errors')}
     result = c.rpc('php.settings', name=account['name'], settings=fields)
     c.audit(db, user['id'], 'php.settings', account['id'], ip)
+    return result
+
+
+def php_versions(db, user, account, method, body, ip):
+    if method == 'GET':
+        settings = c.rpc('php.get', name=account['name'])
+        capabilities = c.rpc('runtime.list')
+        return {'versions': capabilities['php'],
+                'sites': [{'domain': host, 'version': version}
+                          for host, version in settings.get('sites', {}).items()]}
+    host = c.domain(body.get('domain'))
+    find_domain(db, account, host)
+    version = text_field(body, 'version', maximum=32)
+    if not re.fullmatch(r'[0-9][0-9A-Za-z._-]{0,31}', version):
+        raise c.Problem('Choose a supported PHP version.')
+    result = c.rpc('php.version', name=account['name'], domain=host, version=version)
+    c.audit(db, user['id'], 'php.version', host, ip)
+    return result
+
+
+APPLICATION_FIELDS = {
+    'create': ('runtime', 'app', 'entry', 'version', 'domain'),
+    'remove': ('app',), 'start': ('app',), 'stop': ('app',),
+    'restart': ('app',), 'status': ('app',), 'logs': ('app',),
+}
+APPLICATION_MUTATIONS = {'create', 'remove', 'start', 'stop', 'restart'}
+
+
+def applications(db, user, account, method, body, ip):
+    if method == 'GET':
+        result = c.rpc('app.list', name=account['name'])
+        capabilities = c.rpc('runtime.list')
+        return {'applications': result.get('apps', []),
+                'domains': result.get('domains', []),
+                'runtimes': {'node': capabilities['node'], 'python': capabilities['python']}}
+    action = allowed(body, set(APPLICATION_FIELDS))
+    fields = {key: text_field(body, key, maximum=256 if key == 'entry' else 255)
+              for key in APPLICATION_FIELDS[action]}
+    if action == 'create':
+        if fields['runtime'] not in ('node', 'python'):
+            raise c.Problem('Choose Node.js or Python.')
+        if not re.fullmatch(r'[a-z][a-z0-9-]{0,31}', fields['app']):
+            raise c.Problem('Application names use lowercase letters, numbers and hyphens.')
+        if not re.fullmatch(r'[0-9][0-9A-Za-z._-]{0,31}', fields['version']):
+            raise c.Problem('Choose a valid runtime version.')
+        fields['domain'] = c.domain(fields['domain'])
+        find_domain(db, account, fields['domain'])
+    result = c.rpc(f'app.{action}', name=account['name'], **fields)
+    if action in APPLICATION_MUTATIONS:
+        c.audit(db, user['id'], f'app.{action}', fields['app'], ip)
+    return result
+
+
+def packages(db, user, account, method, body, ip, kind):
+    if method == 'GET':
+        return c.rpc(f'{kind}.list', name=account['name'])
+    action = allowed(body, {'install', 'remove'} if kind == 'pear' else {'install'})
+    package = text_field(body, 'package', maximum=180)
+    pattern = (r'[A-Za-z][A-Za-z0-9_]{0,63}' if kind == 'pear' else
+               r'[A-Z][A-Za-z0-9_]*(?:::[A-Z][A-Za-z0-9_]*){0,15}')
+    if not re.fullmatch(pattern, package):
+        raise c.Problem(f'Enter a valid {"PEAR package" if kind == "pear" else "Perl module"} name.')
+    result = c.rpc(f'{kind}.{action}', name=account['name'], package=package)
+    c.audit(db, user['id'], f'{kind}.{action}', package, ip)
     return result
 
 

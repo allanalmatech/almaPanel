@@ -59,10 +59,10 @@ const catalog=[
         ['SSH Access','soon-ssh-access',5,'Manage keys for secure shell access',SOON],['Leech Protection','soon-leech-protection',11,'Lock shared passwords for protected folders',SOON],
         ['ModSecurity','soon-modsecurity',11,'Web application firewall rules for your websites',SOON],['Malware Scanner','soon-malware-scanner',11,'Scan website files for known malware',SOON]]},
     {label:'Software',tools:[['PHP Settings','php',5,'Manage resource settings and errors for your PHP-FPM pool'],['Optimize Website','optimize',4,'Compress text content so pages load faster'],
-        ['PHP Version Manager','soon-php-versions',5,'Choose a PHP version for each website',SOON],['App Installer','app-installer',15,'Install WordPress, Easy Web and ClassicPress'],
-        ['Setup Node.js App','soon-nodejs',5,'Run a Node.js application behind your domain',SOON],['Setup Python App','soon-python',5,'Run a Python application behind your domain',SOON],
-        ['Application Manager','soon-application-manager',15,'Start, stop and monitor your applications',SOON],['PHP PEAR Packages','soon-pear',15,'Install PHP extension packages for your account',SOON],
-        ['Perl Modules','soon-perl',15,'Install Perl modules for your account',SOON]]},
+        ['PHP Version Manager','php-versions',5,'Choose a PHP version for each website'],['App Installer','app-installer',15,'Install WordPress, Easy Web and ClassicPress'],
+        ['Setup Node.js App','nodejs',5,'Run a Node.js application behind your domain'],['Setup Python App','python',5,'Run a Python application behind your domain'],
+        ['Application Manager','application-manager',15,'Start, stop and monitor your applications'],['PHP PEAR Packages','pear',15,'Install PHP extension packages for your account'],
+        ['Perl Modules','perl',15,'Install Perl modules for your account']]},
     {label:'Advanced',tools:[['Cron Jobs','cron',14,'Schedule account PHP scripts'],['Track DNS','dns-lookup',2,'Look up public DNS records'],
         ['Indexes','indexes',0,'Choose folders that show a file listing'],['Error Pages','error-pages',8,'Show your own pages for HTTP errors'],
         ['MIME Types','mime-types',8,'Tell browsers how to handle file extensions']]},
@@ -169,10 +169,10 @@ if(page==='availability'){
         ['SSL/TLS and DNS', 'Certificate upload, ACME, renewal and forward zones', 'Public DNS and optional Certbot/BIND setup'],
         ['Email', 'Mailboxes, quotas, forwarders, filters, autoresponders and optional spam filing', 'Requires optional Postfix and Dovecot setup'],
         ['Transfer', 'Key-only SFTP', 'Enable the separate SFTP listener first'],
-        ['Software', 'WordPress, Easy Web, ClassicPress, public Git staging, PHP settings and PHP jobs', 'CMS installs require HTTPS and an empty MariaDB database'],
+        ['Software', 'PHP versions, Node.js and Python apps, application control, PEAR, Perl, CMS installers, public Git staging, PHP settings and PHP jobs', 'Runtime tools depend on server-configured binaries'],
         ['Security', 'TOTP, API tokens, directory passwords and website IP rules', 'Directory passwords require HTTPS and a dedicated document root'],
         ['Backups', 'Manual and scheduled website ZIPs with restore', 'SQL exports are separate'],
-        ['Planned', 'Tiles marked Planned on the dashboard, including FTP, Web Disk, greylisting, Node.js and Python apps, and PHP versions', 'See the repository feature matrix and roadmap']
+        ['Planned', 'The remaining dashboard tiles marked Planned, including FTP, Web Disk and greylisting', 'See the repository feature matrix and roadmap']
     ].map(row=>row.map(esc))));
     return;
 }
@@ -208,6 +208,10 @@ if(page==='site-security'){await siteSecurityView(epoch);return;}
 if(page==='dns-lookup'){dnsLookupView(epoch);return;}
 if(page==='cron'){await cronView(epoch);return;}
 if(page==='php'){await phpView(epoch);return;}
+if(page==='php-versions'){await phpVersionsView(epoch);return;}
+if(page==='nodejs'||page==='python'){await applicationSetupView(epoch,page==='nodejs'?'node':'python');return;}
+if(page==='application-manager'){await applicationManagerView(epoch);return;}
+if(page==='pear'||page==='perl'){await languagePackagesView(epoch,page);return;}
 if(page==='wordpress'){await wordpressView(epoch);return;}
 if(page==='app-installer'){await appInstallerView(epoch);return;}
 if(page==='git'){gitView(epoch);return;}

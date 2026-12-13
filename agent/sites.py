@@ -138,7 +138,40 @@ def render(base, php_run, account, host, meta, suspended=False):
                     else '$uri $uri/ =404')
         from agent.site_options import render as render_options
         option_directives, option_locations = render_options(parent, fallback)
-        content = (
+        proxy_app = parent.get('proxy_app')
+        if proxy_app:
+            from agent import runtimes
+            definition = meta.get('apps', {}).get(proxy_app)
+            if not definition:
+                raise ValueError('Website application is missing from the account registry.')
+            if not definition.get('enabled', True):
+                content = ' location / { return 503; }\n'
+            else:
+                socket = runtimes.app_socket(account, proxy_app)
+                content = (
+                    f' root {root};\n disable_symlinks on;\n'
+                    ' location ~ /\\. { deny all; }\n'
+                    ' location ~* \\.(?:bak|old|orig|sql|pgdump|log|ini|php|phtml|phar)$ { deny all; }\n'
+                    ' location / {\n'
+                    '  proxy_http_version 1.1;\n'
+                    '  proxy_set_header Host $host;\n'
+                    '  proxy_set_header X-Real-IP $remote_addr;\n'
+                    '  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n'
+                    '  proxy_set_header X-Forwarded-Proto $scheme;\n'
+                    '  proxy_set_header Upgrade $http_upgrade;\n'
+                    '  proxy_set_header Connection "upgrade";\n'
+                    f'  proxy_pass http://unix:{socket}:;\n'
+                    ' }\n')
+        else:
+            content = None
+        version = parent.get('php_version', meta.get('php_version'))
+        if isinstance(php_run, dict):
+            php_socket = php_run.get(version) or php_run.get(None)
+            if not php_socket:
+                raise ValueError('Website PHP version is not configured.')
+        else:
+            php_socket = f'{php_run}/alma-{account}.sock'
+        content = content or (
             f' root {root};\n'
             ' index index.php index.html;\n'
             f" client_max_body_size {(meta.get('php') or {}).get('upload_mib', 8) + 1}m;\n"
@@ -153,7 +186,7 @@ def render(base, php_run, account, host, meta, suspended=False):
             '  try_files $uri =404;\n'
             '  include fastcgi_params;\n'
             '  fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n'
-            f'  fastcgi_pass unix:{php_run}/alma-{account}.sock;\n'
+            f'  fastcgi_pass unix:{php_socket};\n'
             ' }\n'
             ' location ~* \\.php$ { return 404; }\n'
         )

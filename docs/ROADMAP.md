@@ -97,10 +97,10 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 |---|---|---|
 | PHP Settings (INI editor) | Available | — |
 | Optimize Website | Available (alpha.16) | — |
-| PHP Version Manager (MultiPHP, Select PHP Version) | Planned (C) | Several PHP-FPM versions per distribution and a version per website |
-| Setup Node.js App, Setup Python App, Application Manager | Planned (C) | Services under the account UID behind Nginx, with port allocation and limits |
-| App Installer (Softaculous and Site Software) | Partial (alpha.19) | Automatic WordPress, Easy Web and ClassicPress installs |
-| PHP PEAR Packages, Perl Modules | Planned (C) | Per-account package directories |
+| PHP Version Manager (MultiPHP, Select PHP Version) | Available (alpha.32) | Administrator enrolls compatible FPM profiles; websites select among them |
+| Setup Node.js App, Setup Python App, Application Manager | Available (alpha.32) | Hardened services under the account UID behind Nginx Unix sockets |
+| App Installer (Softaculous and Site Software) | Available for reviewed catalog (alpha.32) | Automatic WordPress, Easy Web and ClassicPress installs |
+| PHP PEAR Packages, Perl Modules | Available (alpha.32) | Per-account package directories; no global/native extension mutation |
 | SitePad Website Builder (third-party) | Not bundled | See Website Builder |
 
 ## Advanced

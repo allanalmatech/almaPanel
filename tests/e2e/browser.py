@@ -663,6 +663,7 @@ with tempfile.TemporaryDirectory() as temp:
             # The panel's own File Manager page offers a link to the tab.
             page.evaluate("() => { location.hash = 'files'; }")
             page.get_by_role('link', name='Open File Manager').wait_for()
+            page.evaluate('() => stats()')
             file_fixture.stop()
             offsite_status = {'state': 'succeeded', 'message': 'Encrypted website snapshot saved.'}
 
@@ -794,20 +795,22 @@ with tempfile.TemporaryDirectory() as temp:
 
             page.route('**/api/accounts/*/mail*', browser_mail_tools)
             open_tool('email-routing')
-            page.get_by_role('row').filter(has_text='remote.example.com').get_by_role('button', name='Switch to local').click()
+            with page.expect_response('**/api/accounts/*/mail*'):
+                page.get_by_role('row').filter(has_text='remote.example.com').get_by_role('button', name='Switch to local').click()
             page.get_by_text('Mail saved.', exact=True).wait_for()
             assert mail_posts[-1] == {'action': 'domain', 'domain': 'remote.example.com', 'enabled': True}
             open_tool('email-routing')
             page.get_by_role('row').filter(has_text='empty.example.com').get_by_role('button', name='Switch to remote').click()
-            page.get_by_role('button', name='Confirm', exact=True).click()
+            with page.expect_response('**/api/accounts/*/mail*'):
+                page.get_by_role('button', name='Confirm', exact=True).click()
             page.get_by_text('Mail saved.', exact=True).wait_for()
             assert mail_posts[-1] == {'action': 'domain', 'domain': 'empty.example.com', 'enabled': False}
             open_tool('email-routing')
             assert page.get_by_role('cell', name='example.com', exact=True).locator('..').get_by_role('button', name='Switch to remote').is_disabled()
             open_tool('default-address')
-            page.get_by_role('radio', name='Deliver it to this address').check()
+            page.get_by_role('radio', name='Deliver it to this address').first.check()
             page.get_by_role('textbox', name='Default address for example.com').fill('me@example.com')
-            page.get_by_role('button', name='Save default address').click()
+            page.get_by_role('button', name='Save default address').first.click()
             page.get_by_text('Mail saved.', exact=True).wait_for()
             assert mail_posts[-1] == {'action': 'default', 'domain': 'example.com', 'target': 'me@example.com'}
             open_tool('autoresponders')
@@ -860,6 +863,87 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_text('Ask the server administrator to re-run', exact=False).wait_for()
             page.unroute('**/api/accounts/*/mail*', browser_mail_tools)
 
+            # Every Software tool is live: runtime selection, supervised apps,
+            # reviewed installers and account-local language packages.
+            runtime_posts = []
+            app_state = {'applications': [], 'domains': [host],
+                         'runtimes': {'node': ['22'], 'python': ['3.12']}}
+
+            def browser_php_versions(route):
+                if route.request.method == 'POST':
+                    runtime_posts.append(route.request.post_data_json)
+                    route.fulfill(json={'message': 'Website PHP version applied.'})
+                else:
+                    route.fulfill(json={'versions': ['8.3'],
+                                        'sites': [{'domain': host, 'version': '8.3'}]})
+
+            def browser_applications(route):
+                if route.request.method == 'GET':
+                    route.fulfill(json=app_state)
+                    return
+                body = route.request.post_data_json
+                runtime_posts.append(body)
+                if body['action'] == 'create':
+                    app_state['applications'].append({**body, 'name': body['app'], 'enabled': True})
+                    app_state['domains'] = []
+                elif body['action'] == 'remove':
+                    app_state['applications'] = [item for item in app_state['applications'] if item['name'] != body['app']]
+                    app_state['domains'] = [host]
+                if body['action'] == 'status':
+                    route.fulfill(json={'name': body['app'], 'state': 'active'})
+                elif body['action'] == 'logs':
+                    route.fulfill(json={'lines': ['Application ready']})
+                else:
+                    route.fulfill(json={'message': 'Application operation completed.'})
+
+            def browser_packages(route):
+                if route.request.method == 'POST':
+                    runtime_posts.append(route.request.post_data_json)
+                    route.fulfill(json={'message': 'Package operation completed.'})
+                else:
+                    route.fulfill(json={'output': ''})
+
+            page.route('**/api/accounts/*/php-versions', browser_php_versions)
+            page.route('**/api/accounts/*/applications', browser_applications)
+            page.route('**/api/accounts/*/pear', browser_packages)
+            page.route('**/api/accounts/*/perl', browser_packages)
+            page.unroute('**/api/accounts/*/tls')
+            page.route('**/api/accounts/*/tls', lambda route: route.fulfill(json={'sites': [
+                {'name': host, 'kind': 'site', 'certificate': {'state': 'active'}}]}))
+            page.route('**/api/accounts/*/databases', lambda route: route.fulfill(json={
+                'engines': ['mariadb'], 'users': [], 'databases': []}))
+
+            open_tool('php-versions')
+            page.get_by_role('button', name='Apply PHP version').click()
+            page.get_by_text('Website PHP version applied.', exact=True).wait_for()
+            assert runtime_posts[-1] == {'domain': host, 'version': '8.3'}
+            open_tool('nodejs')
+            page.get_by_role('textbox', name='Application name').fill('web-api')
+            page.get_by_role('button', name='Create Node.js application').click()
+            page.get_by_text('Application operation completed.', exact=True).wait_for()
+            open_tool('application-manager')
+            page.get_by_role('cell', name='web-api', exact=True).wait_for()
+            page.get_by_role('button', name='Logs', exact=True).click()
+            page.get_by_text('Application ready', exact=True).wait_for()
+            page.get_by_role('button', name='Remove', exact=True).click()
+            page.get_by_role('button', name='Confirm', exact=True).click()
+            page.get_by_text('Application operation completed.', exact=True).wait_for()
+            open_tool('python')
+            page.get_by_role('heading', name='Setup Python App', exact=True).wait_for()
+            open_tool('pear')
+            page.get_by_role('textbox', name='PEAR package name').fill('Console_Table')
+            page.get_by_role('button', name='Apply').click()
+            page.get_by_text('Package operation completed.', exact=True).wait_for()
+            open_tool('perl')
+            page.get_by_role('textbox', name='Perl module name').fill('Try::Tiny')
+            page.get_by_role('button', name='Install').click()
+            page.get_by_text('Package operation completed.', exact=True).wait_for()
+            open_tool('app-installer')
+            page.get_by_role('heading', name='App Installer', exact=True).wait_for()
+            page.get_by_role('heading', name='WordPress 7.1.4', exact=True).wait_for()
+            page.get_by_role('heading', name='Easy Web 1.0.0', exact=True).wait_for()
+            page.get_by_role('heading', name='ClassicPress 2.8.0', exact=True).wait_for()
+
             # Familiar names open existing tools, and planned tools open a status page.
             open_tool('ip-blocker')
             page.get_by_role('heading', name='Website Security', exact=True).wait_for()
@@ -873,7 +957,8 @@ with tempfile.TemporaryDirectory() as temp:
             page.locator('#dashboard-title').filter(has_text='browseradmin').wait_for()
             assert page.locator('.dashboard-stat .stat-label').all_inner_texts() == [
                 'Domains', 'Databases', 'Email accounts', 'Disk usage']
-            assert page.locator('.dashboard-stat strong').all_inner_texts()[:3] == ['2', '1', '3']
+            dashboard_values = page.locator('.dashboard-stat strong').all_inner_texts()[:3]
+            assert dashboard_values == ['2', '1', '3'], (dashboard_values, page.evaluate('() => ({account, accountStats})'))
             groups = page.locator('.tool-groups .section h2').evaluate_all(
                 'items => items.map(h => h.querySelector(".group-name").textContent.trim())')
             assert groups == ['Hosting Management', 'Email', 'Files', 'Databases', 'Domains', 'Metrics', 'Security',
@@ -882,6 +967,9 @@ with tempfile.TemporaryDirectory() as temp:
             planned = page.locator('.tool.soon').count()
             assert page.locator('#tool-count').inner_text() == f'{total} tools in 12 groups · {total - planned} available, {planned} planned'
             assert planned > 0 and all('Planned' in text for text in page.locator('.tool.soon').all_inner_texts())
+            for tool in ('php-versions', 'app-installer', 'nodejs', 'python',
+                         'application-manager', 'pear', 'perl'):
+                assert page.locator(f'.tool[href="#{tool}"]:not(.soon)').count() == 1
             # Groups fold; the choice survives a reload, and a search shows matching groups unfolded.
             email_toggle = page.get_by_role('button', name='Email 16', exact=False).first
             assert email_toggle.get_attribute('aria-expanded') == 'true'
@@ -1069,6 +1157,6 @@ with tempfile.TemporaryDirectory() as temp:
             browser.close()
             print('Browser acceptance passed for compact role-based navigation, dashboard search and layout, desktop collapse, '
                   'mobile drawer focus handling, account setup and retry, file uploads/downloads, editing, ZIP, images, '
-                  'Trash, mail, backups, DNS and preferences.')
+                  'Trash, mail, backups, DNS, Software tools and preferences.')
     finally:
         server.shutdown();thread.join();os.environ.pop('ALMA_ORIGIN',None)

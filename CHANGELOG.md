@@ -1,4 +1,19 @@
 # Changelog
+## 0.1.0-alpha.32 — application runtimes
+
+- Add a root-owned runtime capability registry and per-website PHP-FPM version
+  selection without changing global PHP alternatives.
+- Add account-UID Node.js and Python WSGI applications behind derived Unix
+  sockets, hardened generated systemd units and Nginx reverse proxies.
+- Add application start, stop, restart, status, bounded journal and removal
+  controls, including account suspension coupling.
+- Add bounded account-local PEAR package and Perl module management with fixed
+  package-manager arguments and no system package mutation.
+- Preserve runtime definitions in complete-account recovery and validate every
+  required PHP, Node.js and Python capability before applying recovered state.
+- Complete the Software dashboard routes for PHP versions, Node.js, Python,
+  Application Manager, PEAR, Perl and the three reviewed CMS installers.
+
 ## 0.1.0-alpha.31 — complete account recovery
 
 - Add explicit format-4 complete snapshots covering websites, enrolled databases,

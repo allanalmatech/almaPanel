@@ -15,7 +15,7 @@ import tempfile
 import time
 import zipfile
 
-from agent import databases, dns, file_tools, mail, php_settings, sftp_access, sites
+from agent import databases, dns, file_tools, mail, php_settings, runtimes, sftp_access, sites
 from backend.core import domain, name
 from installer import offsite_database
 
@@ -67,7 +67,40 @@ def descriptor(manifest, account):
         site = sites.settings({**sanitized, 'sites': {**sanitized['sites'], **configured}}, host, raw)
         site.pop('tls', None)
         site['force_https'] = False
+        version = site.get('php_version')
+        if version is not None and (not isinstance(version, str) or not runtimes.VERSION.fullmatch(version)):
+            raise ValueError('The account PHP version inventory is invalid.')
         sanitized['sites'][host] = site
+    apps = meta.get('apps', {})
+    if not isinstance(apps, dict) or len(apps) > 32:
+        raise ValueError('The account application inventory is invalid.')
+    cleaned_apps = {}
+    assigned = set()
+    for app, raw in apps.items():
+        runtimes.slug(app)
+        if (not isinstance(raw, dict)
+                or set(raw) != {'runtime', 'version', 'entry', 'domain', 'enabled'}
+                or raw['runtime'] not in ('node', 'python')
+                or not isinstance(raw['version'], str) or not runtimes.VERSION.fullmatch(raw['version'])
+                or type(raw['enabled']) is not bool):
+            raise ValueError('The account application inventory is invalid.')
+        host = domain(raw['domain'])
+        if (host not in domains or host in assigned
+                or sanitized['sites'][host].get('kind', 'site') != 'site'
+                or sanitized['sites'][host].get('application')):
+            raise ValueError('The account application website assignment is invalid.')
+        if raw['runtime'] == 'node':
+            entry = runtimes.relative_file(raw['entry'], '.js')
+        else:
+            runtimes.python_entry(raw['entry'])
+            entry = raw['entry']
+        assigned.add(host)
+        cleaned_apps[app] = {**raw, 'entry': entry, 'domain': host}
+    for host, site in sanitized['sites'].items():
+        expected = next((app for app, item in cleaned_apps.items() if item['domain'] == host), None)
+        if site.get('proxy_app') != expected:
+            raise ValueError('The account application website assignment is invalid.')
+    sanitized['apps'] = cleaned_apps
     sanitized['php'] = php_settings.settings(meta.get('php') or php_settings.DEFAULTS)
     keys = meta.get('sftp_keys', [])
     if not isinstance(keys, list) or len(keys) > sftp_access.MAX_KEYS:
@@ -364,6 +397,13 @@ def restore_databases(stage, value, account, run, *, db_api=databases, import_du
 def validate_environment(value, account):
     """Validate local adapters and unmanaged path conflicts before mutation."""
     from agent import mail as mail_api, server
+    capabilities = server.runtime_capabilities()
+    versions = server.account_php_versions(value['registry'], capabilities)
+    if versions - set(capabilities['php']):
+        raise ValueError('Install every PHP runtime required by the complete snapshot.')
+    for definition in value['registry'].get('apps', {}).values():
+        if definition['version'] not in capabilities[definition['runtime']]:
+            raise ValueError('Install every application runtime required by the complete snapshot.')
     required = {item['engine'] for item in value['registry'].get('databases', {}).values()}
     if required - set(databases.installed()):
         raise ValueError('Install every database engine required by the complete snapshot.')
@@ -408,9 +448,23 @@ def apply_services(data, account, meta, *, server_api=None):
     server_api = server_api or server
     effective = deepcopy(data)
     effective[account] = meta
-    pool = server_api.PHP_POOL / f'alma-{account}.conf'
-    server_api.configs({pool: server_api.php_pool(account, meta['php'])}, server_api.PHP_UNIT,
-                       [server_api.PHP_BIN, '-t'])
+    capabilities = server_api.runtime_capabilities()
+    before = data.get(account, {'state': 'active', 'domains': []})
+    changes, affected = server_api.php_pool_changes(account, before, meta, capabilities, meta['php'])
+    server_api.php_configs(changes, affected, capabilities)
+    old_apps = before.get('apps', {})
+    new_apps = meta.get('apps', {})
+    for app in set(old_apps) - set(new_apps):
+        server_api.run(['/usr/bin/systemctl', 'stop', runtimes.app_unit_name(account, app)], timeout=30)
+    for app in sorted(set(old_apps) | set(new_apps)):
+        path = runtimes.SYSTEMD / runtimes.app_unit_name(account, app)
+        content = None
+        if app in new_apps:
+            content = runtimes.render_unit(account, app, new_apps[app], capabilities,
+                                           server_api.BASE / account / 'public_html',
+                                           server_api.ROOT / 'agent/wsgi_runner.py')
+        server_api.unit_config(path, content)
+    server_api.sync_apps(account, meta, meta['state'] == 'active')
     server_api.configs(server_api.site_configs(account, meta, suspended=meta['state'] != 'active'),
                        'nginx', ['/usr/sbin/nginx', '-t'])
     dns_settings = dns.profile()
@@ -472,6 +526,12 @@ def recover(stage, value, destination, account, *, panel_db=PANEL_DB, run=None):
                 restore_website(stage / 'website.zip', account)
                 for site in suspended.get('sites', {}).values():
                     server.validate_site_root(account, site)
+                if suspended.get('apps'):
+                    capabilities = server.runtime_capabilities()
+                    tenant = pwd.getpwnam('ap_' + account)
+                    root = ACCOUNTS / account / 'public_html'
+                    for app, definition in suspended['apps'].items():
+                        server.app_definition(definition, capabilities, root, tenant)
                 marker(stage, 'website-restored')
                 restore_databases(stage, value, account, run)
                 marker(stage, 'databases-restored')

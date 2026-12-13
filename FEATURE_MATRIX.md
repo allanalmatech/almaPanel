@@ -109,14 +109,16 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Fail2ban integration | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | File integrity monitoring | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Security notifications | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| PHP Selector | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| MultiPHP Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| PHP INI Editor | Software | Partial | Allowlisted per-account PHP-FPM values | Local validation | Ubuntu 24.04 / AL2023 | No arbitrary INI directives or multiple versions |
+| PHP Selector | Software | Available (alpha.32) | Root-enrolled PHP profiles selected per website | Multi-profile rendering and rollback tests | Ubuntu 24.04 / AL2023 | Only administrator-enrolled FPM versions are offered |
+| MultiPHP Manager | Software | Available (alpha.32) | One account/version pool with per-site socket selection | Legacy compatibility and multi-daemon transaction tests | Ubuntu 24.04 / AL2023 | Additional PHP branches require compatible host packages |
+| PHP INI Editor | Software | Partial | Allowlisted per-account PHP-FPM values across selected versions | Local validation and rollback | Ubuntu 24.04 / AL2023 | No arbitrary INI directives |
 | PHP Extensions | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Node.js App Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Python App Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Node.js App Manager | Software | Available (alpha.32) | Account-UID service, Unix socket, Nginx proxy and lifecycle controls | Unit tests plus installed AL2023 socket/Nginx acceptance | Ubuntu 24.04 / AL2023 | Requires optional runtime setup; app code must listen on `ALMA_APP_SOCKET` |
+| Python App Manager | Software | Available (alpha.32) | Fixed WSGI runner, account-UID service, Unix socket and lifecycle controls | Unit tests plus installed AL2023 WSGI/Nginx acceptance | Ubuntu 24.04 / AL2023 | Requires optional runtime setup; dependencies remain account-managed |
 | Ruby App Manager | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Application Installer | Software | Partial | Checksum-verified WordPress, Easy Web and ClassicPress | Package/layout tests; real PHP and MariaDB WordPress initialization | Ubuntu 24.04 / AL2023 | Other installers remain open |
+| Application Installer | Software | Available for reviewed catalog (alpha.32) | Checksum-verified WordPress, Easy Web and ClassicPress | Package/layout and real PHP/MariaDB initialization | Ubuntu 24.04 / AL2023 | Catalog is intentionally limited to three reviewed sources |
+| PHP PEAR Packages | Software | Available (alpha.32) | Pure PHP packages in an account-local runtime tree | Command-safety tests plus installed AL2023 package round trip | Ubuntu 24.04 / AL2023 | PECL/native system extensions are administrator-managed |
+| Perl Modules | Software | Available (alpha.32) | CPAN modules in an account-local runtime tree | Command-safety tests plus installed AL2023 module install/list | Ubuntu 24.04 / AL2023 | Install/list only; safe dependency-aware removal is not offered |
 | WordPress Manager | Software | Partial | New site installation | Real PHP and MariaDB initialization | Ubuntu 24.04 / AL2023 | Updates, plugin/theme management and staging remain open |
 | Composer | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Git Deployment | Software | Partial | Public branch staging under tenant UID | URL and ref validation | Ubuntu 24.04 / AL2023 | Domain promotion is manual; no automatic workflows |

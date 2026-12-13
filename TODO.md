@@ -561,7 +561,7 @@ The full list, phases and requirements are in docs/ROADMAP.md.
   filters, disk usage, delivery tracking and deliverability checks. Open: DKIM
   signing, spam filtering and greylisting, routing and the address importer.
 - [ ] Phase B – FTP, Web Disk, wizards, private Git, remote database access, database manager.
-- [ ] Phase C – PHP versions, Node.js and Python apps, app installer, packages, SSH, mailing lists.
+- [~] Phase C – PHP versions, Node.js and Python apps, reviewed app installer and account packages shipped in alpha.32; SSH and mailing lists remain.
 - [ ] Phase D – tenant zone editor, dynamic DNS, publisher, builder, visitor and resource metrics.
 - [ ] Phase E – ModSecurity, malware scanning, leech protection, mail encryption, languages, billing.
 - [ ] Validate the alpha.16 website options on the installed Amazon Linux panel.
