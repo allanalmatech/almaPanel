@@ -69,7 +69,7 @@ const catalog=[
     {label:'Preferences',tools:[['Preferences','preferences',9,'Contact details, password and two-factor sign-in'],['Operation History','jobs',5,'Track queued and completed operations'],
         ['Notifications','notifications',4,'Review completed or failed jobs'],['Change Language','language',2,'Use the panel in another language']]},
     {label:'Billing & Support',tools:[['Support & About','about',12,'Alma Tech Labs Inc. contact and product information'],['Feature Availability','availability',12,'Implemented features and remaining work'],
-        ['Billing','soon-billing',15,'Invoices, payments and plan changes',SOON]]},
+        ['Billing','billing',15,'Invoices, payments and plan prices']]},
     {label:'Server Administration',roles:ADMINS,tools:[['Server Information','system',13,'Live Linux resource and service status'],['Off-site Backups','offsite-backups',0,'Run encrypted backups and check progress'],['Zone Editor (server)','dns',2,'Manage authoritative DNS records'],['Resellers','resellers',7,'Create resellers with account limits'],['Audit Log','audit',5,'Review administrative activity']]}];
 // Tiles that open an existing tool under a familiar name.
 const ALIASES={'forwarders':'mail','directory-privacy':'site-security','ip-blocker':'site-security','redirects':'domains','ssl-status':'tls','two-factor':'preferences'};
@@ -223,6 +223,7 @@ if(page==='leech-protection'){await leechProtectionView(epoch);return;}
 if(page==='modsecurity'){await modSecurityView(epoch);return;}
 if(page==='malware-scanner'){await malwareScannerView(epoch);return;}
 if(page==='language'){await changeLanguageView(epoch);return;}
+if(page==='billing'){await billingView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}

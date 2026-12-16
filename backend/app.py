@@ -11,7 +11,7 @@ import sqlite3
 import time
 from urllib.parse import parse_qs
 from backend import core as c
-from backend import hosting, notifications, schedules, security
+from backend import billing, hosting, notifications, schedules, security
 
 MAX_BODY = 1_500_000
 DUMMY_HASH = c.password_hash('dummy-password-for-timing-only')
@@ -179,6 +179,8 @@ def api(env, body, db, headers):
         throttle(db, 'dns-lookup:' + str(user['id']), limit=20, window=60)
         return c.rpc('dns.lookup', domain=c.domain(fields.get('domain', [''])[0]),
                      kind=fields.get('type', ['A'])[0])
+    if path == '/api/billing':
+        return billing.handle(db, user, method, body, ip)
     if path == '/api/notifications':
         return notifications.inbox(db, user, method, body, ip)
     if path == '/api/jobs' and method == 'GET':

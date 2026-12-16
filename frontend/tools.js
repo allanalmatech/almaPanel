@@ -757,3 +757,94 @@ async function malwareScannerView(epoch) {
     });
     if (data.status === 'running') setTimeout(() => { if (activeView(epoch, base)) route(); }, 15000);
 }
+
+// ---- Billing ------------------------------------------------------------------------
+
+function money(amount, currency, places) {
+    const value = (Number(amount) / 10 ** places).toLocaleString(undefined, {minimumFractionDigits: places, maximumFractionDigits: places});
+    return `${currency} ${value}`;
+}
+
+function invoiceDocument(invoice, seller) {
+    const m = amount => money(amount, invoice.currency, invoice.exponent);
+    return `<article class="invoice"><header><div><h2>${esc(seller.business || 'Invoice')}</h2><p>${esc(seller.address).replace(/\n/g, '<br>')}</p></div>
+        <div><h2>${esc(invoice.number)}</h2><p>Issued ${esc(new Date(invoice.created * 1000).toLocaleDateString())}<br>Due ${esc(new Date(invoice.due * 1000).toLocaleDateString())}<br>Account <strong>${esc(invoice.account)}</strong></p></div></header>
+        ${table(['Description', 'Amount'], invoice.lines.map(line => [esc(line.description), esc(m(line.amount))]))}
+        <dl class="invoice-totals"><dt>Subtotal</dt><dd>${esc(m(invoice.subtotal))}</dd>${invoice.tax ? `<dt>${esc(seller.tax_label || 'Tax')} (${esc(seller.tax_percent)}%)</dt><dd>${esc(m(invoice.tax))}</dd>` : ''}
+        <dt>Total</dt><dd><strong>${esc(m(invoice.total))}</strong></dd><dt>Paid</dt><dd>${esc(m(invoice.paid))}</dd><dt>Balance</dt><dd><strong>${esc(m(Math.max(0, invoice.total - invoice.paid)))}</strong></dd></dl>
+        <p><span class="badge">${esc(invoice.status === 'unpaid' && invoice.overdue ? 'Overdue' : invoice.status === 'paid' ? 'Paid' : invoice.status === 'cancelled' ? 'Cancelled' : 'Unpaid')}</span></p>
+        ${seller.instructions ? `<h3>How to pay</h3><p>${esc(seller.instructions).replace(/\n/g, '<br>')}</p>` : ''}</article>`;
+}
+
+function invoiceRows(data, manager) {
+    return table(['Invoice', 'Account', 'Total', 'Status', 'Due', ''], data.invoices.map((invoice, index) => [
+        esc(invoice.number), esc(invoice.account), esc(money(invoice.total, invoice.currency, invoice.exponent)),
+        `<span class="badge">${esc(invoice.status === 'unpaid' && invoice.overdue ? 'Overdue' : invoice.status === 'unpaid' ? 'Unpaid' : invoice.status === 'paid' ? 'Paid' : 'Cancelled')}</span>`,
+        esc(new Date(invoice.due * 1000).toLocaleDateString()),
+        `<button class="subtle" data-invoice-view="${index}">View</button>` + (manager && invoice.status === 'unpaid' ?
+            ` <button class="subtle" data-invoice-pay="${index}">Record payment</button>${invoice.paid ? '' : ` <button class="subtle" data-invoice-cancel="${index}">Cancel</button>`}` : '')]));
+}
+
+async function billingView(epoch) {
+    const data = await api('/billing');
+    if (routeEpoch !== epoch) return;
+    const manager = data.role === 'manager';
+    const s = data.settings;
+    const managerHtml = !manager ? '' : `
+        <section class="panel"><h2>Create invoices</h2><div class="compact"><form id="bill-generate"><label>Month<input type="month" name="period" value="${new Date().toISOString().slice(0, 7)}" required></label>
+            <button type="submit">Create invoices for priced accounts</button></form>
+            <form id="bill-charge"><label>Account<select name="account_id">${data.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
+            ${field('description', 'One-off charge', 'text', 'maxlength="200" placeholder="Domain renewal"')}${field('amount', `Amount (${esc(s.currency)})`, 'text', 'inputmode="decimal"')}<button type="submit">Create invoice</button></form></div></section>
+        <section class="panel"><h2>Package prices</h2>${table(['Package', `Price (${esc(s.currency)})`, 'Billed', ''], data.packages.map((p, index) => [esc(p.name),
+            `<input data-price-amount="${index}" inputmode="decimal" value="${p.price ? esc(Number(p.price.amount) / 10 ** data.exponent) : ''}" aria-label="Price for ${esc(p.name)}" placeholder="Not billed">`,
+            `<select data-price-period="${index}"><option value="monthly"${p.price?.period === 'yearly' ? '' : ' selected'}>Monthly</option><option value="yearly"${p.price?.period === 'yearly' ? ' selected' : ''}>Yearly</option></select>`,
+            `<button class="subtle" data-price-save="${index}">Save</button>`]))}</section>
+        <section class="panel"><h2>Billing details</h2><form id="bill-settings">${field('business', 'Business name', 'text', `maxlength="120" value="${esc(s.business)}"`).replace(' required', '')}
+            <label>Address<textarea name="address" rows="3" maxlength="400">${esc(s.address)}</textarea></label>
+            <label>How customers pay<textarea name="instructions" rows="3" maxlength="800" placeholder="Bank account, mobile money number or other instructions">${esc(s.instructions)}</textarea></label>
+            <div class="compact">${field('currency', 'Currency', 'text', `pattern="[A-Z]{3}" maxlength="3" value="${esc(s.currency)}"`)}${field('due_days', 'Days to pay', 'number', `min="0" max="90" value="${esc(s.due_days)}"`)}
+            ${field('tax_label', 'Tax name', 'text', `maxlength="30" value="${esc(s.tax_label)}" placeholder="VAT"`).replace(' required', '')}${field('tax_percent', 'Tax rate (%)', 'text', `value="${esc(s.tax_percent)}"`)}</div>
+            <label><input type="checkbox" name="auto_invoice"${s.auto_invoice ? ' checked' : ''}> Create invoices automatically on the first day of each month</label>
+            <button type="submit">Save billing details</button></form>
+            <p class="note">Payments are recorded by hand when you receive them. Changing the currency does not convert existing prices or invoices. Accounts are never suspended automatically; use Hosting Accounts for overdue accounts.</p></section>`;
+    view('Billing', manager ? 'Set package prices, create invoices and record payments for the accounts you manage.' : 'Your hosting invoices and payments.',
+        `<section class="panel"><h2>Invoices</h2>${invoiceRows(data, manager)}</section><section class="panel" id="invoice-print" hidden></section>` + managerHtml);
+    const scope = $('#main');
+    const reload = async message => { notice(message); if (routeEpoch === epoch) await route(); };
+    actionHandler(scope, '[data-invoice-view]', async button => {
+        const invoice = data.invoices[Number(button.dataset.invoiceView)];
+        const panel = $('#invoice-print');
+        panel.innerHTML = invoiceDocument(invoice, data.sellers[String(invoice.owner_id)] || {}) +
+            (invoice.payments.length ? '<h3>Payments</h3>' + table(['Date', 'Method', 'Reference', 'Amount'], invoice.payments.map(p => [esc(new Date(p.paid_on * 1000).toLocaleDateString()),
+                esc(p.method), esc(p.reference), esc(money(p.amount, invoice.currency, invoice.exponent))])) : '') +
+            '<div class="actions no-print"><button id="invoice-print-button">Print or save as PDF</button><button id="invoice-close" class="subtle">Close</button></div>';
+        panel.hidden = false; panel.scrollIntoView();
+        $('#invoice-print-button').onclick = () => { document.body.classList.add('printing-invoice'); window.print(); document.body.classList.remove('printing-invoice'); };
+        $('#invoice-close').onclick = () => { panel.hidden = true; };
+    });
+    if (!manager) return;
+    actionHandler(scope, '[data-invoice-pay]', async button => {
+        const invoice = data.invoices[Number(button.dataset.invoicePay)];
+        const balance = (invoice.total - invoice.paid) / 10 ** invoice.exponent;
+        const amount = prompt(`Amount received for ${invoice.number} (${invoice.currency})`, String(balance));
+        if (!amount) return;
+        const method = prompt('How was it paid? bank transfer, mobile money, card, cash or other', 'mobile money');
+        if (!method) return;
+        const reference = prompt('Payment reference (optional)', '') || '';
+        await reload((await api('/billing', {action: 'pay', invoice_id: invoice.id, amount, method: method.trim().toLowerCase(), reference})).message);
+    });
+    actionHandler(scope, '[data-invoice-cancel]', async button => {
+        const invoice = data.invoices[Number(button.dataset.invoiceCancel)];
+        if (await confirmed(`Cancel invoice ${invoice.number}?`)) await reload((await api('/billing', {action: 'cancel', invoice_id: invoice.id})).message);
+    });
+    actionHandler(scope, '[data-price-save]', async button => {
+        const index = Number(button.dataset.priceSave);
+        await reload((await api('/billing', {action: 'price', package_id: data.packages[index].id, amount: $(`[data-price-amount="${index}"]`).value.trim(),
+            period: $(`[data-price-period="${index}"]`).value})).message);
+    });
+    form('#bill-generate', async fields => reload((await api('/billing', {action: 'generate', period: fields.period})).message));
+    form('#bill-charge', async fields => reload((await api('/billing', {action: 'charge', account_id: Number(fields.account_id), description: fields.description, amount: fields.amount})).message));
+    form('#bill-settings', async fields => reload((await api('/billing', {action: 'settings', settings: {business: fields.business, address: fields.address,
+        instructions: fields.instructions, currency: fields.currency.toUpperCase(), due_days: Number(fields.due_days), tax_label: fields.tax_label,
+        tax_percent: fields.tax_percent, auto_invoice: !!fields.auto_invoice}})).message));
+}

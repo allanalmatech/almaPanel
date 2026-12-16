@@ -493,3 +493,8 @@ td,th{border-color:var(--line)}
 .builder-tools span{padding:0 6px;color:var(--muted)}
 .builder-empty{padding:60px;text-align:center;color:var(--muted)}
 @media(max-width:900px){.builder{grid-template-columns:1fr}.builder-side{position:static;max-height:none}}
+.invoice header{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+.invoice-totals{display:grid;grid-template-columns:auto auto;justify-content:end;gap:4px 24px;margin:16px 0}
+.invoice-totals dt{margin:0}.invoice-totals dd{margin:0;text-align:right}
+@media print{body.printing-invoice *{visibility:hidden}body.printing-invoice #invoice-print,body.printing-invoice #invoice-print *{visibility:visible}
+ body.printing-invoice #invoice-print{position:absolute;inset:0;border:0}body.printing-invoice .no-print{display:none}}

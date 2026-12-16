@@ -4,6 +4,7 @@ import logging
 import signal
 import time
 from backend import core as c
+from backend import billing
 from backend.schedules import queue_due, setup_tables
 
 def tick():
@@ -60,6 +61,11 @@ def main():
         try:
             if time.monotonic() >= next_check:
                 queue_due(int(time.time()))
+                try:
+                    with c.connect() as db:
+                        billing.automatic(db)
+                except Exception:
+                    logging.exception('Automatic invoicing failed')
                 next_check = time.monotonic() + 60
             if not tick():
                 time.sleep(2)
