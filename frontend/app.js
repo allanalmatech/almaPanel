@@ -41,7 +41,7 @@ const catalog=[
         ['Website Backups','backups',0,'Back up and restore website files'],['Trash','trash',0,'Recover files and folders'],['SFTP Access','sftp',3,'Manage keys for file transfer'],
         ['Git Deployment','git',5,'Stage a public repository in a new site folder'],['Web Disk','soon-web-disk',0,'Open your files as a network drive',SOON],
         ['FTP Accounts','soon-ftp-accounts',7,'Create FTP logins limited to a folder',SOON],['Backup Wizard','backup-wizard',0,'Step-by-step backup and restore'],
-        ['Git Version Control','soon-git-version-control',5,'Create, clone and deploy private repositories',SOON]]},
+        ['Git Version Control','git-version-control',5,'Connect, review and deploy private repositories']]},
     {label:'Databases',tools:[['Databases','databases',1,'Databases, users and privileges for MariaDB and PostgreSQL'],
         ['phpMyAdmin','phpmyadmin',1,'Browse tables and run SQL in the browser'],['Database Wizard','database-wizard',1,'Create a database, user and privileges step by step'],
         ['Remote Database Access','remote-database',2,'Allow chosen hosts to connect to your databases']]},
@@ -207,6 +207,7 @@ if(page==='bandwidth'){await bandwidthView(epoch);return;}
 if(page==='resource-usage'){await resourceUsageView(epoch);return;}
 if(page==='backup-wizard'){await backupWizardView(epoch);return;}
 if(page==='remote-database'){await remoteDatabaseView(epoch);return;}
+if(page==='git-version-control'){await gitVersionControlView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}

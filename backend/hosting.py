@@ -200,6 +200,32 @@ def git_release(db, user, account, body, ip):
     fields['branch'] = branch_name(fields['branch'])
     return c.enqueue(db, user, account['id'], 'git.release', fields, ip)
 
+GIT_FIELDS = {'key': (), 'add': ('name', 'url', 'branch', 'path'), 'fetch': ('name',), 'branch': ('name', 'branch'),
+              'deploy': ('name', 'commit'), 'rollback': ('name', 'release'), 'remove': ('name', 'confirm')}
+
+
+def git_version_control(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('git_vc', name=account['name'], request={'action': 'git_vc_list'})
+    action = allowed(body, set(GIT_FIELDS))
+    request = {'action': 'git_vc_' + action}
+    for key in GIT_FIELDS[action]:
+        value = body.get(key)
+        if value is not None and (not isinstance(value, str) or len(value) > 350):
+            raise c.Problem(f'Enter a valid {key}.')
+        request[key] = value
+    if action == 'add':
+        # Validate before the URL reaches the audit log.
+        from agent.git_vc import repository_url
+        try:
+            request['url'] = repository_url(request['url'])
+        except ValueError as error:
+            raise c.Problem(str(error)) from None
+    result = c.rpc('git_vc', name=account['name'], request=request)
+    c.audit(db, user['id'], 'git_vc.' + action, request.get('name') or account['id'], ip)
+    return result
+
+
 def metrics(db, account, env):
     query = parse_qs(env.get('QUERY_STRING', ''))
     value = query.get('domain', [''])[0]

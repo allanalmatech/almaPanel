@@ -283,6 +283,8 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'git-repositories':
+            return hosting.git_version_control(db, user, account, method, body, ip)
         if action == 'remote-databases':
             return hosting.remote_databases(db, user, account, method, body, ip)
         if action == 'logs':

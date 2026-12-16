@@ -294,3 +294,54 @@ async function backupWizardView(epoch, step = 'start', choice = {}) {
     view('Backup Wizard', 'Finished.', `<section class="panel">${progress}<p>${esc(choice.summary || 'Done.')}</p><button id="wiz-again">Start again</button></section>`);
     $('#wiz-again').onclick = () => go('start', {});
 }
+
+async function gitVersionControlView(epoch) {
+    const base = boundAccount();
+    const endpoint = base + 'git-repositories';
+    const data = await api(endpoint);
+    if (!activeView(epoch, base)) return;
+    const send = async (body, reload = true) => {
+        const result = await api(endpoint, body);
+        notice(result.message);
+        if (reload && activeView(epoch, base)) await route();
+        return result;
+    };
+    const repos = data.repositories.map((repo, index) => `<section class="panel"><h2>${esc(repo.name)} <span class="badge">${repo.private ? 'Private' : 'Public'}</span></h2>
+        <p><code>${esc(repo.url)}</code> → <code>public_html/${esc(repo.path)}</code><br>
+        ${repo.deployed ? `Deployed <code>${esc(repo.deployed.slice(0, 12))}</code>` : 'Not deployed yet'}</p>
+        <div class="actions"><label>Branch<select data-git-branch="${index}">${repo.branches.map(b => `<option${b === repo.branch ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+        <button data-git-fetch="${index}" class="subtle">Update from remote</button><button data-git-deploy="${index}">Deploy latest ${esc(repo.branch)}</button>
+        <button data-git-remove="${index}" class="subtle">Remove</button></div>
+        ${table(['Commit', 'Message', 'Author', 'Time', ''], repo.commits.map(commit => [`<code>${esc(commit.commit.slice(0, 12))}</code>`, esc(commit.subject), esc(commit.author),
+            esc(new Date(commit.time * 1000).toLocaleString()), `<button class="subtle" data-git-commit="${index}:${esc(commit.commit)}">Deploy this</button>`]))}
+        ${repo.releases.length ? `<p>Previous deployments: ${repo.releases.slice().reverse().map(r => `<button class="subtle" data-git-rollback="${index}:${esc(r)}">Roll back to ${esc(r.split('-')[1].slice(0, 12))}</button>`).join(' ')}</p>` : ''}
+        </section>`).join('');
+    view('Git Version Control', 'Connect public or private repositories, review history and deploy a branch or commit to a website folder.',
+        `<section class="panel"><h2>Deploy key</h2>${data.key ? `<p>Add this key to each private repository as a <strong>read-only deploy key</strong>.</p>
+          <pre class="hosting-log">${esc(data.key.public_key)}</pre><p><small>${esc(data.key.fingerprint)}</small></p>`
+          : '<p>Private repositories over SSH need a deploy key. Public HTTPS repositories do not.</p><button id="git-key">Create deploy key</button>'}</section>
+        <section class="panel"><h2>Add repository</h2><form id="git-add">
+          ${field('name', 'Name', 'text', 'pattern="[a-z][a-z0-9-]{0,31}" maxlength="32" placeholder="website"')}
+          ${field('url', 'Repository', 'text', 'maxlength="350" placeholder="git@github.com:owner/site.git or https://github.com/owner/site"')}
+          ${field('branch', 'Branch', 'text', 'value="main" maxlength="128"')}
+          ${field('path', 'Deploy into folder inside public_html', 'text', 'maxlength="200" placeholder="app"')}
+          <button type="submit">Add and fetch</button></form>
+          <p class="note">Deploys copy the committed files into the folder in one step and keep the previous three deployments for rollback. Build steps, submodules and Git LFS files are not run or fetched. Point a website at the folder in Domains.</p></section>` + repos);
+    const scope = $('#main');
+    if ($('#git-key')) actionHandler(scope, '#git-key', () => send({action: 'key'}));
+    form('#git-add', async fields => { await send({action: 'add', ...fields}); });
+    actionHandler(scope, '[data-git-fetch]', button => send({action: 'fetch', name: data.repositories[Number(button.dataset.gitFetch)].name}));
+    actionHandler(scope, '[data-git-deploy]', button => send({action: 'deploy', name: data.repositories[Number(button.dataset.gitDeploy)].name}));
+    actionHandler(scope, '[data-git-commit]', button => { const [i, commit] = button.dataset.gitCommit.split(':'); return send({action: 'deploy', name: data.repositories[Number(i)].name, commit}); });
+    actionHandler(scope, '[data-git-rollback]', async button => {
+        const [i, release] = button.dataset.gitRollback.split(':');
+        if (await confirmed('Replace the deployed files with this earlier deployment?')) await send({action: 'rollback', name: data.repositories[Number(i)].name, release});
+    });
+    actionHandler(scope, '[data-git-remove]', async button => {
+        const repo = data.repositories[Number(button.dataset.gitRemove)];
+        const confirm = prompt(`Remove ${repo.name}? Deployed files stay in place. Type the name to confirm.`);
+        if (confirm) await send({action: 'remove', name: repo.name, confirm});
+    });
+    scope.querySelectorAll('[data-git-branch]').forEach(select => select.onchange = () =>
+        send({action: 'branch', name: data.repositories[Number(select.dataset.gitBranch)].name, branch: select.value}).catch(error => notice(error.message)));
+}

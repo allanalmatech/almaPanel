@@ -231,13 +231,13 @@ def ensure_account_private(home, tenant):
 
 def files_argv(account, home, request):
     argv = [sys.executable, '-I', str(ROOT / 'agent/files.py'), str(home)]
-    if request.get('action') in files.PRIVATE_ACTIONS | {'sql_import', 'sql_export', 'sql_download', 'sql_delete'}:
+    if request.get('action') in files.PRIVATE_ACTIONS | files.GIT_ACTIONS | {'sql_import', 'sql_export', 'sql_download', 'sql_delete'}:
         argv.append(str(ensure_account_private(BASE / account, pwd.getpwnam('ap_' + account))))
     return argv
 
 
 def tenant_files(account, tenant, home, request):
-    timeout = 140 if request.get('action') in ('wordpress_install', 'easy_web_install', 'classicpress_install') else 90
+    timeout = 140 if request.get('action') in ('wordpress_install', 'easy_web_install', 'classicpress_install', 'git_vc_add', 'git_vc_fetch', 'git_vc_deploy') else 90
     child = subprocess.run(
         files_argv(account, home, request), input=json.dumps(request), capture_output=True,
         text=True, timeout=timeout, user=tenant.pw_uid, group=tenant.pw_gid, extra_groups=[],
@@ -1045,6 +1045,11 @@ def dispatch(operation,args):
         })
     if operation == 'backup.scheduled':
         return tenant_files(account, p, home, {'action': 'backup_scheduled', 'retain': args.get('retain')})
+    if operation == 'git_vc':
+        request = args.get('request') or {}
+        if not isinstance(request, dict) or request.get('action') not in files.GIT_ACTIONS:
+            raise ValueError('Git operation not allowed.')
+        return tenant_files(account, p, home, request)
     if operation == 'git.release':
         request = {key: args.get(key) for key in ('repository', 'branch', 'destination')}
         request['action'] = 'git_release'
