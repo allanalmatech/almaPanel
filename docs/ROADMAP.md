@@ -2,16 +2,17 @@
 Copyright © 2026 Alma Tech Labs Inc. · LicenseRef-AlmaTech-Pending
 
 The owner asked for the full tool set of a familiar hosting control panel. This
-page lists every requested tool, where almaPanel stands, and what each remaining
-tool needs. The dashboard shows planned tools with a **Planned** badge; they
-open a status page, never a non-working form.
+page lists every requested tool, where almaPanel stands, and what each tool
+needs on the server. Since alpha.33 every dashboard tool is implemented; a tool
+whose server service is not set up explains which script to run.
 
 almaPanel uses original names, artwork and code. Commercial add-ons from other
 vendors are not bundled; the original almaPanel tool that covers the same need
 is listed instead.
 
-Status keys: **Available** (working in this release), **Alias** (an existing
-tool under a familiar name), **Planned** (phase in brackets), **Not applicable**.
+Status keys: **Available** (implemented in this release; installed-server
+acceptance may still be pending), **Alias** (an existing tool under a familiar
+name), **Not bundled**, **Not applicable**.
 
 ## Email
 
