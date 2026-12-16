@@ -150,6 +150,18 @@ def databases(db, user, account, method, body, ip):
     return result
 
 
+def remote_databases(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('remote_db.list', name=account['name'])
+    allowed(body, {'save'})
+    hosts = body.get('hosts')
+    if not isinstance(hosts, list) or len(hosts) > 10 or not all(isinstance(item, str) and len(item) <= 49 for item in hosts):
+        raise c.Problem('Enter up to 10 addresses or networks.')
+    result = c.rpc('remote_db.save', name=account['name'], hosts=hosts)
+    c.audit(db, user['id'], 'remote_db.save', account['id'], ip)
+    return result
+
+
 def dns(db, user, account, method, env, body, ip):
     admin = user['role'] == 'admin'
     action = 'get' if method == 'GET' else allowed(body, {'save', 'remove'})

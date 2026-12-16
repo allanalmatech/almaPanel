@@ -151,3 +151,146 @@ async function resourceUsageView(epoch, hours = 24) {
         '<p class="note">CPU is the change in CPU time of processes that were running at both samples, so very short tasks can be missed.</p></section>');
     $('#resource-hours').onchange = event => resourceUsageView(epoch, Number(event.target.value)).catch(error => notice(error.message));
 }
+
+async function remoteDatabaseView(epoch) {
+    const base = boundAccount();
+    const data = await api(base + 'remote-databases');
+    if (!activeView(epoch, base)) return;
+    view('Remote Database Access', 'Allow chosen IP addresses to connect to this account’s MariaDB databases.',
+        '<section class="panel">' + (data.available ?
+            `<p>Allowed addresses can sign in with any of this account’s MariaDB users: ${data.users.map(u => `<code>${esc(u)}</code>`).join(', ') || 'none yet'}.
+             Each user keeps the same password and database privileges as on the server.</p>
+             <form id="remote-db"><label>Allowed addresses, one per line<textarea name="hosts" rows="6" placeholder="203.0.113.7&#10;198.51.100.0/24">${esc(data.hosts.join('\n'))}</textarea></label>
+             <small>IPv4 addresses, IPv4 networks from /16 to /32, or single IPv6 addresses. Up to 10.</small>
+             <button type="submit">Save allowed addresses</button></form>
+             <p class="note">${data.firewall ? 'The server firewall admits only these addresses to port 3306.' : 'Ask the server administrator to restrict port 3306 in the firewall or security group.'}
+             ${data.require_tls ? ' Remote connections must use TLS.' : ' Remote connections are not required to use TLS; prefer an SSH tunnel for sensitive data.'}
+             PostgreSQL databases are reachable only from the server.</p>`
+            : '<p>The server administrator needs to run <code>installer/enable-remote-databases.sh enable</code> first.</p>') + '</section>');
+    if (!data.available) return;
+    form('#remote-db', async fields => {
+        const hosts = fields.hosts.split(/\s+/).map(item => item.trim()).filter(Boolean);
+        notice((await api(base + 'remote-databases', {action: 'save', hosts})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}
+
+async function downloadDatabaseExport(path, item, username, password) {
+    const result = await api(path, {action: 'export', label: item.label, username, password});
+    const chunks = [];
+    let offset = 0, revision = '';
+    try {
+        while (true) {
+            const chunk = await api(path, {action: 'download', file: result.file, offset, revision});
+            const bytes = Uint8Array.from(atob(chunk.content), char => char.charCodeAt(0));
+            chunks.push(bytes);
+            offset += bytes.length;
+            revision = chunk.revision;
+            if (chunk.done) break;
+            if (!bytes.length || offset > 64 * 1024 * 1024) throw Error('Export exceeded the download limit.');
+        }
+        downloadBlob(new Blob(chunks), item.database + (item.engine === 'mariadb' ? '.sql' : '.pgdump'));
+    } finally {
+        await api(path, {action: 'export_delete', file: result.file});
+    }
+}
+
+// Backup Wizard: a guided path over Website Backups, database exports and imports.
+async function backupWizardView(epoch, step = 'start', choice = {}) {
+    const base = boundAccount();
+    const files = base + 'files', dbPath = base + 'databases';
+    const steps = ['Choose', 'Select', 'Finish'];
+    const position = step === 'start' ? 0 : step === 'done' ? 2 : 1;
+    const progress = `<ol class="wizard-steps">${steps.map((label, i) => `<li${i === position ? ' aria-current="step"' : ''}${i < position ? ' class="done"' : ''}>${esc(label)}</li>`).join('')}</ol>`;
+    const go = (next, extra = {}) => backupWizardView(epoch, next, {...choice, ...extra}).catch(error => notice(error.message));
+    if (step === 'start') {
+        view('Backup Wizard', 'Back up or restore this account step by step.', `<section class="panel">${progress}
+            <div class="wizard-choices"><button id="wiz-backup">Back up</button><button id="wiz-restore" class="subtle">Restore</button></div>
+            <p class="muted">Back up downloads copies to your computer. Restore puts website files into a new folder or imports a database, so nothing live is overwritten.</p></section>`);
+        $('#wiz-backup').onclick = () => go('backup-what', {mode: 'backup'});
+        $('#wiz-restore').onclick = () => go('restore-what', {mode: 'restore'});
+        return;
+    }
+    if (step === 'backup-what' || step === 'restore-what') {
+        const restore = step === 'restore-what';
+        view('Backup Wizard', restore ? 'What do you want to restore?' : 'What do you want to back up?', `<section class="panel">${progress}
+            <div class="wizard-choices"><button data-kind="files">Website files</button><button data-kind="database" class="subtle">A database</button>
+            ${restore ? '' : '<button data-kind="mail" class="subtle">Email and full account</button>'}</div>
+            <button id="wiz-back" class="subtle">Back</button></section>`);
+        $('#main').querySelectorAll('[data-kind]').forEach(button => button.onclick = () => go(`${choice.mode}-${button.dataset.kind}`));
+        $('#wiz-back').onclick = () => go('start');
+        return;
+    }
+    if (step === 'backup-files') {
+        view('Backup Wizard', 'Create a ZIP of public_html and download it.', `<section class="panel">${progress}
+            <p>The ZIP is also kept in Website Backups, where you can browse it and restore single files.</p>
+            <div class="actions"><button id="wiz-run">Create and download backup</button><button id="wiz-back" class="subtle">Back</button></div><p id="wiz-status" role="status"></p></section>`);
+        $('#wiz-back').onclick = () => go('backup-what');
+        actionHandler($('#main'), '#wiz-run', async () => {
+            $('#wiz-status').textContent = 'Creating the ZIP…';
+            await filePath(files, 'backup_create');
+            const latest = (await filePath(files, 'backups')).sort((a, b) => b.created - a.created)[0];
+            if (!latest) throw Error('The backup was not created.');
+            $('#wiz-status').textContent = 'Downloading…';
+            downloadBlob(new Blob(await readLargeFile(files, 'backup_read', latest.name, {active: () => activeView(epoch, base),
+                progress: (done, total) => { $('#wiz-status').textContent = `Downloading ${Math.round(done / total * 100)}%`; }}), {type: 'application/zip'}), latest.name);
+            go('done', {summary: `Website backup ${latest.name} downloaded.`});
+        });
+        return;
+    }
+    if (step === 'backup-database' || step === 'restore-database') {
+        const data = await api(dbPath);
+        if (!activeView(epoch, base)) return;
+        const usable = data.databases.filter(item => item.users.length);
+        const restore = step === 'restore-database';
+        view('Backup Wizard', restore ? 'Import an SQL file into an existing database.' : 'Download an export of one database.', `<section class="panel">${progress}
+            ${usable.length ? `<form id="wiz-db"><label>Database<select name="label">${usable.map(item => `<option value="${esc(item.label)}">${esc(item.database)} (${esc(item.engine)})</option>`).join('')}</select></label>
+            <label>Database user<select name="username"></select></label>${field('password', 'That user’s password', 'password', 'autocomplete="off"')}
+            ${restore ? '<label>SQL file (up to 1 MiB)<input type="file" name="dump" required></label><label><input type="checkbox" name="agree" required> I understand the statements run in this database and can change or remove data.</label>' : ''}
+            <div class="actions"><button type="submit">${restore ? 'Import file' : 'Download export'}</button><button type="button" id="wiz-back" class="subtle">Back</button></div></form>`
+            : '<p>Create a database and add a user to it in Databases first.</p><button id="wiz-back" class="subtle">Back</button>'}</section>`);
+        $('#wiz-back').onclick = () => go(restore ? 'restore-what' : 'backup-what');
+        if (!usable.length) return;
+        const element = $('#wiz-db');
+        const fill = () => { const item = usable.find(x => x.label === element.elements.label.value); element.elements.username.innerHTML = item.users.map(u => `<option>${esc(u.user)}</option>`).join(''); };
+        element.elements.label.onchange = fill; fill();
+        form('#wiz-db', async fields => {
+            const item = usable.find(x => x.label === fields.label);
+            element.elements.password.value = '';
+            if (!restore) {
+                await downloadDatabaseExport(dbPath, item, fields.username, fields.password);
+                return go('done', {summary: `Export of ${item.database} downloaded.`});
+            }
+            const file = element.elements.dump.files[0];
+            if (!file || file.size > 1048576) throw Error('Choose an SQL file of up to 1 MiB.');
+            const content = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+            const result = await api(dbPath, {action: 'import', label: item.label, username: fields.username, password: fields.password, confirm: item.label, content});
+            go('done', {summary: result.message});
+        });
+        return;
+    }
+    if (step === 'restore-files') {
+        const backups = await filePath(files, 'backups');
+        if (!activeView(epoch, base)) return;
+        view('Backup Wizard', 'Restore a website ZIP into a new folder.', `<section class="panel">${progress}
+            ${backups.length ? `<form id="wiz-restore-files"><label>Backup<select name="path">${backups.sort((a, b) => b.created - a.created).map(item => `<option>${esc(item.name)}</option>`).join('')}</select></label>
+            ${field('destination', 'New folder inside public_html', 'text', 'value="restored-site" maxlength="200"')}
+            <div class="actions"><button type="submit">Restore into folder</button><button type="button" id="wiz-back" class="subtle">Back</button></div></form>
+            <p class="muted">To restore a ZIP from your computer, upload it with File Manager and extract it into a new folder.</p>`
+            : '<p>No website backups yet. Create one first.</p><button id="wiz-back" class="subtle">Back</button>'}</section>`);
+        $('#wiz-back').onclick = () => go('restore-what');
+        if (backups.length) form('#wiz-restore-files', async fields => go('done', {summary: (await filePath(files, 'backup_restore', fields)).message +
+            ' Point the domain’s document root at the new folder in Domains when you have checked it.'}));
+        return;
+    }
+    if (step === 'backup-mail') {
+        view('Backup Wizard', 'Email and complete account backups.', `<section class="panel">${progress}
+            <p>Mailboxes, DNS zones, databases and websites are saved together in the server’s encrypted off-site snapshots. A complete account can be restored only by a server administrator, into a new empty account.</p>
+            ${me.role === 'admin' ? '<p><a href="#offsite-backups">Open Off-site Backups</a></p>' : '<p>Ask your hosting provider to confirm off-site snapshots are scheduled for your account.</p>'}
+            <button id="wiz-back" class="subtle">Back</button></section>`);
+        $('#wiz-back').onclick = () => go('backup-what');
+        return;
+    }
+    view('Backup Wizard', 'Finished.', `<section class="panel">${progress}<p>${esc(choice.summary || 'Done.')}</p><button id="wiz-again">Start again</button></section>`);
+    $('#wiz-again').onclick = () => go('start', {});
+}

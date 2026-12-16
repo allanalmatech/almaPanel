@@ -283,6 +283,8 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'remote-databases':
+            return hosting.remote_databases(db, user, account, method, body, ip)
         if action == 'logs':
             return hosting.site_logs(db, user, account, method, env, body)
     raise c.Problem('Endpoint not found.',404)

@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, file_tools, mail, metrics, php_settings, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites
+from agent import databases, dns, files, file_tools, mail, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -836,6 +836,10 @@ def package_run(account, kind, action, args):
     return {'output': bytes(output[-65536:]).decode(errors='replace')}
 
 
+REMOTE_DB_SYNC = {'database.grant', 'database.revoke', 'database.user_create', 'database.user_password',
+                  'database.user_rename', 'database.user_delete', 'database.delete', 'database.rename'}
+
+
 def dispatch(operation,args):
     if operation == 'dns.lookup':
         return dns.lookup(args.get('domain'), args.get('kind'), run)
@@ -889,6 +893,9 @@ def dispatch(operation,args):
         try:
             sftp_access.sync(account, meta, atomic)
             sync_apps(account, meta, state == 'active')
+            if meta.get('remote_db_hosts'):
+                remote_db.sync(account, meta if state == 'active' else {**meta, 'remote_db_hosts': []}, run)
+                remote_db.apply_firewall(data, run, atomic, remote_db.profile())
             if mail_settings:
                 mail.apply(data, mail_settings, run, atomic, save)
             else:
@@ -1016,8 +1023,17 @@ def dispatch(operation,args):
             'engine': login['engine'], 'database': login['database'], 'username': login['username'],
             'password': password, 'content': args.get('content', ''),
         })
+    if operation.startswith('remote_db.'):
+        return remote_db.manage(operation, account, data, args, run, atomic, lambda: save(data))
     if operation.startswith('database.'):
-        return databases.manage(operation, account, data[account], args, run, lambda: save(data))
+        result = databases.manage(operation, account, data[account], args, run, lambda: save(data))
+        if operation in REMOTE_DB_SYNC and data[account].get('remote_db_hosts'):
+            try:
+                remote_db.sync(account, data[account], run)
+            except Exception:
+                logging.exception('Remote database access sync failed')
+                raise ValueError('The change was saved, but remote access could not be updated. Save Remote Database Access again.') from None
+        return result
     if operation.startswith('domain.') or operation.startswith('tls.'):
         return manage_site(operation, account, data, args)
     p = pwd.getpwnam('ap_' + account)
