@@ -9,6 +9,7 @@ const BUILDER_CSS = `
 .bp-page{--bp-accent:#1167b1;--bp-ink:#1f2933;--bp-bg:#ffffff;--bp-soft:#f2f5f8;--bp-font:system-ui,-apple-system,'Segoe UI',sans-serif;
  font-family:var(--bp-font);color:var(--bp-ink);background:var(--bp-bg);line-height:1.6;margin:0}
 .bp-page *{box-sizing:border-box}
+.bp-page h1,.bp-page h2,.bp-page h3{font-family:var(--bp-font);letter-spacing:normal;color:inherit}
 .bp-section{max-width:960px;margin:0 auto;padding:28px 24px}
 .bp-hero{text-align:center;padding:72px 24px;background:var(--bp-soft)}
 .bp-hero h1{font-size:clamp(30px,5vw,52px);margin:0 0 12px;line-height:1.15}
@@ -209,6 +210,8 @@ async function websiteBuilderView(epoch) {
     const projectPath = () => (site.root ? site.root + '/' : '') + PROJECT_FILE;
     const load = async () => {
         try {
+            const listing = await api(base + 'files', {action: 'list', path: site.root || '', include_hidden: true});
+            if (!listing.some(entry => entry.name === PROJECT_FILE && entry.regular)) throw Error('No saved project yet.');
             const result = await api(base + 'files', {action: 'read', path: projectPath()});
             const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(result.content), c => c.charCodeAt(0))));
             if (data.version !== 1 || typeof data.pages !== 'object') throw Error('Unsupported project file.');

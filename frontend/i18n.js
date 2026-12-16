@@ -51,6 +51,10 @@ function add(english, fr, sw) { T.fr[english] = fr; T.sw[english] = sw; }
  ['Display language', 'Langue d’affichage', 'Lugha ya kuonyesha'], ['Invoices', 'Factures', 'Ankara'], ['Plans', 'Formules', 'Mipango'],
  ['Payments', 'Paiements', 'Malipo'], ['Amount', 'Montant', 'Kiasi'], ['Due', 'Échéance', 'Tarehe ya kulipa'], ['Paid', 'Payée', 'Imelipwa'],
  ['Unpaid', 'Impayée', 'Haijalipwa'], ['Overdue', 'En retard', 'Imechelewa'], ['Cancelled', 'Annulée', 'Imeghairiwa'], ['Total', 'Total', 'Jumla'],
+ ['Expand all', 'Tout déplier', 'Fungua zote'], ['Collapse all', 'Tout replier', 'Kunja zote'], ['Hosting account', 'Compte d’hébergement', 'Akaunti ya upangishaji'],
+ ['Search hosting tools…', 'Rechercher des outils…', 'Tafuta zana…'], ['Websites and aliases', 'Sites et alias', 'Tovuti na majina mbadala'],
+ ['Active mailboxes', 'Boîtes actives', 'Masanduku hai'], ['Account files', 'Fichiers du compte', 'Faili za akaunti'],
+ ['Linux hosting edition', 'Édition hébergement Linux', 'Toleo la upangishaji la Linux'], ['Evaluation build', 'Version d’évaluation', 'Toleo la majaribio'],
 ].forEach(row => add(...row));
 
 // Dashboard groups
