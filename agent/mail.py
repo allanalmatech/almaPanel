@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from agent import mail_rules
+from agent import mail_extras, mail_rules
 from agent.site_security import password_hash
 from backend.core import domain, name
 
@@ -40,7 +40,8 @@ def profile():
     if listen not in ('loopback', 'public'):
         raise ValueError('Invalid mail listener setting.')
     return {'hostname': domain(item['hostname']), 'uid': uid, 'gid': gid, 'listen': listen,
-            'sieve': item.get('sieve') is True, 'spam': item.get('spam') is True}
+            'sieve': item.get('sieve') is True, 'spam': item.get('spam') is True,
+            'policy': item.get('policy') is True}
 
 
 def inventory(meta, settings):
@@ -96,6 +97,11 @@ def configuration(data, settings):
             if email.split('@')[1] not in owned or email in recipients:
                 raise ValueError('The root mail registry contains an invalid forwarder.')
             aliases[email] = address(target)
+        for raw, item in state.get('lists', {}).items():
+            email = address(raw)
+            if email.split('@')[1] not in owned or email in recipients or email in aliases:
+                raise ValueError('The root mail registry contains an invalid mailing list.')
+            aliases[email] = ', '.join(address(member) for member in item['members'])
         for host, target in state.get('defaults', {}).items():
             if domain(host) not in owned:
                 raise ValueError('The root mail registry contains an invalid default address.')
@@ -105,6 +111,8 @@ def configuration(data, settings):
                     aliases.setdefault(email, email)
             aliases['@' + host] = address(target)
     paths = {PASSWD: ''.join(sorted(password_lines))}
+    if settings.get('policy'):
+        paths[mail_extras.POLICY] = json.dumps(mail_extras.policy_config(data), indent=1) + '\n'
     for filename, records in zip(('domains', 'recipients', 'aliases', 'senders'),
                                  (domains, recipients, aliases, senders)):
         paths[MAP_DIR / filename] = ''.join(f'{key} {value}\n' for key, value in sorted(records.items()))
@@ -118,7 +126,7 @@ def apply(data, settings, run, atomic, persist=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise ValueError('Mail maintenance is in progress. Try again shortly.') from error
-        original = {path: path.read_text() for path in paths}
+        original = {path: path.read_text() if path.exists() else '' for path in paths}
         dovecot_group = grp.getgrnam('dovecot').gr_gid
 
         def write(contents):
@@ -178,7 +186,8 @@ def scripts(account, state):
     for email, item in state.get('mailboxes', {}).items():
         active = not item.get('retired')
         result[email] = mail_rules.script(global_rules, filters.get(email, []), responders.get(email),
-                                          state.get('spam_filter') is True) if active else None
+                                          state.get('spam_filter') is True,
+                                          state.get('hold', {}).get(email)) if active else None
     return result
 
 
@@ -221,7 +230,11 @@ def tool_state(meta, settings):
             'domains': sorted(state.get('domains', [])), 'defaults': state.get('defaults', {}),
             'mailboxes': sorted(email for email, item in state.get('mailboxes', {}).items() if not item.get('retired')),
             'forwarders': sorted(state.get('forwarders', {})), 'global_filters': global_rules,
-            'filters': filters, 'autoresponders': responders}
+            'filters': filters, 'autoresponders': responders,
+            'policy_available': bool(settings and settings.get('policy')),
+            'greylisting': state.get('greylisting') is True,
+            'lists': [{'address': email, **item} for email, item in sorted(state.get('lists', {}).items())],
+            'hold': state.get('hold', {})}
 
 
 def configure_domain(meta, state, settings, args):
@@ -347,6 +360,11 @@ def manage(operation, account, data, args, run, atomic, persist):
         messages = {'autoresponder': 'Autoresponder saved.', 'filters': 'Email filters saved.',
                     'spam': 'Spam handling saved.'}
         return {'message': messages[action]}
+    if action in ('keys', 'key_generate', 'key_import', 'key_export', 'key_delete'):
+        email = active_mailbox(state, args.get('address'))
+        return mail_extras.key_operation(action, account, email, settings['uid'], settings['gid'], args, run)
+    if action in ('import', 'list_save', 'list_remove', 'greylisting', 'hold', 'held', 'held_release', 'held_delete'):
+        return extra_action(action, account, state, updated, settings, args, run, atomic, persist, local)
     if action == 'default':
         host = domain(args.get('domain'))
         if host not in state['domains']:
@@ -385,3 +403,100 @@ def manage(operation, account, data, args, run, atomic, persist):
     if settings.get('sieve') and action in ('retire', 'restore', 'create'):
         write_scripts(account, prepare_scripts(account, state, settings, run, only={address(args.get('address'))}), settings)
     return {'message': 'Mail configuration saved.'}
+
+
+def active_mailbox(state, value):
+    email = address(value)
+    if email not in state['mailboxes'] or state['mailboxes'][email].get('retired'):
+        raise ValueError('Choose an active mailbox in this account.')
+    return email
+
+
+def extra_action(action, account, state, updated, settings, args, run, atomic, persist, local):
+    """Address Importer, Mailing Lists, greylisting and the Challenge-Response Filter."""
+    if action == 'import':
+        rows = mail_extras.parse_import(args.get('content'), local)
+        created, passwords = [], []
+        for row in rows:
+            email = row['address']
+            if email.split('@')[1] not in state['domains']:
+                raise ValueError(f'{email}: enable mail for its domain first.')
+            if email in state.get('lists', {}):
+                raise ValueError(f'{email} is a mailing list.')
+            if row['type'] == 'mailbox':
+                password = row['password'] or mail_extras.generated_password()
+                try:
+                    configure_mailbox(state, email, 'create', {'quota_mib': row['quota_mib'], 'password': password}, run)
+                except ValueError as error:
+                    raise ValueError(f'{email}: {error}') from None
+                created.append(email)
+                if not row['password']:
+                    passwords.append({'address': email, 'password': password})
+            else:
+                if email in state['mailboxes'] or (email not in state['forwarders'] and len(state['forwarders']) >= MAX_FORWARDERS):
+                    raise ValueError(f'{email}: the address is a mailbox or the forwarder limit was reached.')
+                state['forwarders'][email] = row['target']
+        validate_forwarders(updated)
+        apply(updated, settings, run, atomic, persist)
+        if settings.get('sieve') and created:
+            write_scripts(account, prepare_scripts(account, state, settings, run, only=set(created)), settings)
+        return {'message': f'Imported {len(rows)} addresses.', 'passwords': passwords}
+    if action in ('list_save', 'list_remove'):
+        email = address(args.get('address'))
+        lists = state.setdefault('lists', {})
+        if action == 'list_remove':
+            if email not in lists:
+                raise ValueError('Mailing list not found.')
+            del lists[email]
+            apply(updated, settings, run, atomic, persist)
+            return {'message': 'Mailing list removed.'}
+        if email.split('@')[1] not in state['domains']:
+            raise ValueError('Use an address in one of this account’s mail domains.')
+        if email in state['mailboxes'] or email in state['forwarders']:
+            raise ValueError('That address is already a mailbox or forwarder.')
+        if email not in lists and len(lists) >= mail_extras.MAX_LISTS:
+            raise ValueError('An account can have up to 10 mailing lists.')
+        item = mail_extras.list_settings(args.get('settings'), local, state, email)
+        if item['mode'] != 'discussion' and not settings.get('policy'):
+            raise ValueError('Members-only and announcement lists need the mail policy service. Ask the server administrator to run installer/enable-mail-policy.sh.')
+        lists[email] = item
+        apply(updated, settings, run, atomic, persist)
+        return {'message': 'Mailing list saved.'}
+    if action == 'greylisting':
+        if not settings.get('policy'):
+            raise ValueError('The server administrator needs to run installer/enable-mail-policy.sh first.')
+        if type(args.get('enabled')) is not bool:
+            raise ValueError('Choose whether greylisting is on.')
+        state['greylisting'] = args['enabled']
+        apply(updated, settings, run, atomic, persist)
+        return {'message': 'Greylisting turned on.' if args['enabled'] else 'Greylisting turned off.'}
+    email = active_mailbox(state, args.get('address'))
+    home = mail_rules.mailbox_home(account, email)
+    if action == 'held':
+        return {'messages': mail_extras.held_messages(home, settings['uid']), 'hold': state.get('hold', {}).get(email)}
+    if action in ('held_release', 'held_delete'):
+        ids = args.get('ids')
+        if not isinstance(ids, list) or not 1 <= len(ids) <= mail_extras.MAX_HELD or not all(isinstance(i, str) for i in ids):
+            raise ValueError('Choose the held messages.')
+        if action == 'held_delete':
+            count = mail_extras.release_held(home, settings['uid'], ids, delete=True)
+            return {'message': f'Deleted {count} held messages.'}
+        senders = {item['from'] for item in mail_extras.held_messages(home, settings['uid']) if item['id'] in ids and item['from']}
+        if args.get('allow') is True and senders:
+            hold = state.setdefault('hold', {}).setdefault(email, {'enabled': True, 'allow': []})
+            hold['allow'] = mail_extras.allow_list(hold['allow'] + sorted(senders), local)
+            planned = prepare_scripts(account, state, settings, run, only={email})
+            persist(updated)
+            write_scripts(account, planned, settings)
+        count = mail_extras.release_held(home, settings['uid'], ids)
+        return {'message': f'Moved {count} messages to the inbox.' + (' Their senders are now allowed.' if args.get('allow') is True else '')}
+    # action == 'hold'
+    value = args.get('settings')
+    if not isinstance(value, dict) or type(value.get('enabled')) is not bool:
+        raise ValueError('Choose whether to hold mail from unknown senders.')
+    holds = state.setdefault('hold', {})
+    holds[email] = {'enabled': value['enabled'], 'allow': mail_extras.allow_list(value.get('allow', []), local)}
+    planned = prepare_scripts(account, state, settings, run, only={email})
+    persist(updated)
+    write_scripts(account, planned, settings)
+    return {'message': 'Challenge-Response Filter saved.'}

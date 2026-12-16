@@ -458,3 +458,183 @@ async function dynamicDnsView(epoch) {
         if (activeView(epoch, base)) await route();
     });
 }
+
+// ---- Email tools added in alpha.33 -------------------------------------------------
+
+async function mailState(base) {
+    return api(base + 'mail?tool=rules');
+}
+
+function mailUnavailable(state) {
+    if (!state.available) return '<p>The server administrator needs to enable managed mail first.</p>';
+    if (!state.domains.length) return '<p>Turn on mail for a domain in Email Routing first.</p>';
+    return '';
+}
+
+async function addressImporterView(epoch) {
+    const base = boundAccount();
+    const state = await mailState(base);
+    if (!activeView(epoch, base)) return;
+    const blocked = mailUnavailable(state);
+    view('Address Importer', 'Create many mailboxes or forwarders at once from a CSV file.', `<section class="panel">${blocked ||
+        `<p>One row per address. Up to 50 rows per file. Mail domains: ${state.domains.map(d => `<code>${esc(d)}</code>`).join(', ')}.</p>
+        <pre class="hosting-log">type,address,password_or_target,quota_mib
+mailbox,sales@${esc(state.domains[0])},,256
+mailbox,support@${esc(state.domains[0])},A-strong-password-here,512
+forwarder,info@${esc(state.domains[0])},sales@${esc(state.domains[0])}</pre>
+        <p class="muted">Leave a mailbox password empty to generate one. Generated passwords are shown once after the import.</p>
+        <form id="importer"><label>CSV file<input type="file" name="file" accept=".csv,text/csv" required></label><button type="submit">Check and import</button></form>
+        <div id="import-result"></div>`}</section>`);
+    if (blocked) return;
+    form('#importer', async (fields, element) => {
+        const file = element.elements.file.files[0];
+        if (!file || file.size > 200000) throw Error('Choose a CSV file of up to 200 KB.');
+        const result = await api(base + 'mail', {action: 'import', content: await file.text()});
+        notice(result.message);
+        $('#import-result').innerHTML = result.passwords.length ? '<h2>Generated passwords</h2><p>Copy these now. They are not shown again.</p>' +
+            table(['Mailbox', 'Password'], result.passwords.map(item => [esc(item.address), `<code>${esc(item.password)}</code>`])) : '';
+    });
+}
+
+async function mailingListsView(epoch) {
+    const base = boundAccount();
+    const state = await mailState(base);
+    if (!activeView(epoch, base)) return;
+    const blocked = mailUnavailable(state);
+    const modes = {discussion: 'Discussion: anyone can post', members: 'Members only: members and approved senders can post', announcement: 'Announcement: only approved senders can post'};
+    view('Mailing Lists', 'Send one message to everyone on a list.', `<section class="panel">${blocked || table(['List', 'Type', 'Members', ''],
+        state.lists.map((item, index) => [`<code>${esc(item.address)}</code>${item.description ? `<br><small>${esc(item.description)}</small>` : ''}`,
+            esc(item.mode), esc(item.members.length), `<button class="subtle" data-list-edit="${index}">Edit</button> <button class="subtle" data-list-remove="${index}">Remove</button>`])) +
+        `<h2 id="list-heading">Create list</h2><form id="list-form">${field('address', 'List address', 'email', `placeholder="team@${esc(state.domains[0] || 'example.com')}"`)}
+         ${field('description', 'Description', 'text', 'maxlength="200"').replace(' required', '')}
+         <label>Type<select name="mode">${Object.entries(modes).map(([k, v]) => `<option value="${k}"${k !== 'discussion' && !state.policy_available ? ' disabled' : ''}>${esc(v)}</option>`).join('')}</select></label>
+         <label>Members, one address per line<textarea name="members" rows="6" required></textarea></label>
+         <label>Approved senders, one per line<textarea name="posters" rows="3"></textarea></label>
+         <button type="submit">Save list</button></form>
+         <p class="note">${state.policy_available ? 'Posting rules are checked against the sender address when mail arrives.' : 'Members-only and announcement lists need the server’s mail policy service (installer/enable-mail-policy.sh).'}
+         Members are not emailed when they are added, and there is no self-service subscribe or archive.</p>`}</section>`);
+    if (blocked) return;
+    const element = $('#list-form');
+    const lines = text => text.split(/[\s,;]+/).map(item => item.trim()).filter(Boolean);
+    form('#list-form', async fields => {
+        notice((await api(base + 'mail', {action: 'list_save', address: fields.address.trim().toLowerCase(),
+            settings: {mode: fields.mode, members: lines(fields.members), posters: lines(fields.posters), description: fields.description}})).message);
+        if (activeView(epoch, base)) await route();
+    });
+    actionHandler($('#main'), '[data-list-edit]', async button => {
+        const item = state.lists[Number(button.dataset.listEdit)];
+        element.elements.address.value = item.address; element.elements.address.readOnly = true;
+        element.elements.description.value = item.description || ''; element.elements.mode.value = item.mode;
+        element.elements.members.value = item.members.join('\n'); element.elements.posters.value = item.posters.join('\n');
+        $('#list-heading').textContent = 'Edit ' + item.address; element.scrollIntoView();
+    });
+    actionHandler($('#main'), '[data-list-remove]', async button => {
+        const item = state.lists[Number(button.dataset.listRemove)];
+        if (!await confirmed(`Remove the list ${item.address}? Mail to it will bounce.`)) return;
+        notice((await api(base + 'mail', {action: 'list_remove', address: item.address})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}
+
+async function greylistingView(epoch) {
+    const base = boundAccount();
+    const state = await mailState(base);
+    if (!activeView(epoch, base)) return;
+    const blocked = mailUnavailable(state) || (!state.policy_available ? '<p>The server administrator needs to run <code>installer/enable-mail-policy.sh enable</code> first.</p>' : '');
+    view('Configure Greylisting', 'Ask unknown mail servers to try again later. Real servers retry; much spam does not.', `<section class="panel">${blocked ||
+        `<p>Greylisting is <strong>${state.greylisting ? 'on' : 'off'}</strong> for ${state.domains.map(d => `<code>${esc(d)}</code>`).join(', ')}.</p>
+         <button id="grey-toggle">${state.greylisting ? 'Turn off greylisting' : 'Turn on greylisting'}</button>
+         <p class="note">The first message from a new sender and server is delayed by at least five minutes. After five successful retries a server is trusted and no longer delayed. Mail sent by your own users after signing in is never delayed.</p>`}</section>`);
+    if (blocked) return;
+    actionHandler($('#main'), '#grey-toggle', async () => {
+        notice((await api(base + 'mail', {action: 'greylisting', enabled: !state.greylisting})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}
+
+function mailboxPicker(state, id) {
+    return `<label>Mailbox<select id="${id}"><option value="">Choose a mailbox</option>${state.mailboxes.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>`;
+}
+
+async function challengeResponseView(epoch) {
+    const base = boundAccount();
+    const state = await mailState(base);
+    if (!activeView(epoch, base)) return;
+    const blocked = mailUnavailable(state) || (!state.filters_available ? '<p>The mail filter plugin is not installed. Ask the server administrator to re-run installer/enable-mail.sh.</p>' : '');
+    view('Challenge-Response Filter', 'Hold mail from senders you have not approved, and release it with one click.',
+        `<section class="panel">${blocked || mailboxPicker(state, 'cr-mailbox') + '<div id="cr-body"></div>'}
+         <p class="note">Mail from unknown senders goes to a Held folder instead of the inbox. almaPanel does not email a challenge to the sender: spam usually forges its sender, so challenges would go to innocent people.</p></section>`);
+    if (blocked) return;
+    const select = $('#cr-mailbox');
+    const load = async () => {
+        const address = select.value;
+        if (!address) { $('#cr-body').replaceChildren(); return; }
+        const held = await api(base + 'mail', {action: 'held', address});
+        if (!activeView(epoch, base) || select.value !== address) return;
+        const hold = held.hold || {enabled: false, allow: []};
+        $('#cr-body').innerHTML = `<form id="cr-form"><label><input type="checkbox" name="enabled"${hold.enabled ? ' checked' : ''}> Hold mail from senders not on the allow list</label>
+            <label>Allowed senders: addresses or @domain, one per line<textarea name="allow" rows="5">${esc(hold.allow.join('\n'))}</textarea></label><button type="submit">Save</button></form>
+            <h2>Held messages</h2>` + (held.messages.length ? `<div class="toolbar"><button id="cr-release" class="subtle">Release selected</button><button id="cr-allow">Release and allow senders</button><button id="cr-delete" class="subtle">Delete selected</button></div>` : '') +
+            table(['', 'From', 'Subject', 'Received'], held.messages.map(item => [`<input type="checkbox" data-held="${esc(item.id)}" aria-label="Select message">`,
+                esc(item.from), esc(item.subject), esc(new Date(item.received * 1000).toLocaleString())]));
+        form('#cr-form', async fields => {
+            const allow = (fields.allow || '').split(/\s+/).filter(Boolean);
+            notice((await api(base + 'mail', {action: 'hold', address, settings: {enabled: !!fields.enabled, allow}})).message);
+            await load();
+        });
+        const chosen = () => [...document.querySelectorAll('[data-held]:checked')].map(box => box.dataset.held);
+        const act = (selector, body) => { if ($(selector)) actionHandler($('#cr-body'), selector, async () => {
+            const ids = chosen(); if (!ids.length) throw Error('Select at least one message.');
+            if (body.action === 'held_delete' && !await confirmed(`Delete ${ids.length} held messages?`)) return;
+            notice((await api(base + 'mail', {...body, address, ids})).message); await load(); }); };
+        act('#cr-release', {action: 'held_release'}); act('#cr-allow', {action: 'held_release', allow: true}); act('#cr-delete', {action: 'held_delete'});
+    };
+    select.onchange = () => load().catch(error => notice(error.message));
+}
+
+async function encryptionView(epoch) {
+    const base = boundAccount();
+    const state = await mailState(base);
+    if (!activeView(epoch, base)) return;
+    const blocked = mailUnavailable(state);
+    view('Encryption', 'Manage OpenPGP keys for your mailboxes.', `<section class="panel">${blocked || mailboxPicker(state, 'enc-mailbox') + '<div id="enc-body"></div>'}
+        <p class="note">Keys are stored on the server, protected by your passphrase. Download a key pair to use it in your mail app, such as Thunderbird. Share the public key so others can send you encrypted mail.</p></section>`);
+    if (blocked) return;
+    const select = $('#enc-mailbox');
+    const download = (text, filename) => downloadBlob(new Blob([text], {type: 'application/pgp-keys'}), filename);
+    const load = async () => {
+        const address = select.value;
+        if (!address) { $('#enc-body').replaceChildren(); return; }
+        const data = await api(base + 'mail', {action: 'keys', address});
+        if (!activeView(epoch, base) || select.value !== address) return;
+        $('#enc-body').innerHTML = (data.available ? '' : '<p>GnuPG is not installed on the server.</p>') +
+            table(['Key', 'Type', 'Created', 'Expires', ''], data.keys.map((key, index) => [`<code>${esc(key.fingerprint.match(/.{4}/g).join(' '))}</code><br><small>${esc(key.uids.join(', '))}</small>`,
+                key.secret ? 'Key pair' : 'Public key', esc(new Date(key.created * 1000).toLocaleDateString()), esc(key.expires ? new Date(key.expires * 1000).toLocaleDateString() : 'Never'),
+                `<button class="subtle" data-key-public="${index}">Public key</button>${key.secret ? ` <button class="subtle" data-key-secret="${index}">Key pair</button>` : ''} <button class="subtle" data-key-delete="${index}">Delete</button>`])) +
+            `<div class="compact"><form id="enc-generate"><h2>Create key pair</h2>${field('passphrase', 'Passphrase (12 or more characters)', 'password', 'minlength="12" maxlength="128" autocomplete="new-password"')}
+              ${field('again', 'Passphrase again', 'password', 'minlength="12" maxlength="128" autocomplete="new-password"')}<button type="submit">Create key pair</button></form>
+             <form id="enc-import"><h2>Import a public key</h2><label>Public key block<textarea name="key" rows="6" required placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"></textarea></label><button type="submit">Import</button></form></div>`;
+        form('#enc-generate', async (fields, element) => {
+            if (fields.passphrase !== fields.again) throw Error('The passphrases do not match.');
+            element.reset();
+            notice((await api(base + 'mail', {action: 'key_generate', address, passphrase: fields.passphrase})).message); await load();
+        });
+        form('#enc-import', async fields => { notice((await api(base + 'mail', {action: 'key_import', address, key: fields.key})).message); await load(); });
+        actionHandler($('#enc-body'), '[data-key-public]', async button => {
+            const key = data.keys[Number(button.dataset.keyPublic)];
+            download((await api(base + 'mail', {action: 'key_export', address, fingerprint: key.fingerprint})).key, `${address}-${key.fingerprint.slice(-8)}.asc`);
+        });
+        actionHandler($('#enc-body'), '[data-key-secret]', async button => {
+            const key = data.keys[Number(button.dataset.keySecret)];
+            const phrase = prompt('Enter the key passphrase to download the key pair. Keep the file private.');
+            if (!phrase) return;
+            download((await api(base + 'mail', {action: 'key_export', address, fingerprint: key.fingerprint, secret: true, passphrase: phrase})).key, `${address}-${key.fingerprint.slice(-8)}-secret.asc`);
+        });
+        actionHandler($('#enc-body'), '[data-key-delete]', async button => {
+            const key = data.keys[Number(button.dataset.keyDelete)];
+            if (!await confirmed(key.secret ? 'Delete this key pair? Mail encrypted to it can no longer be read unless you kept a copy.' : 'Delete this public key?')) return;
+            notice((await api(base + 'mail', {action: 'key_delete', address, fingerprint: key.fingerprint})).message); await load();
+        });
+    };
+    select.onchange = () => load().catch(error => notice(error.message));
+}

@@ -30,12 +30,12 @@ const catalog=[
     {label:'Hosting Management',roles:MANAGERS,tools:[['Hosting Accounts','accounts',7,'Create, suspend and retry hosting accounts'],['Hosting Packages','packages',15,'Enforce domain-count allocations']]},
     {label:'Email',tools:[['Email Accounts','mail',10,'Create mailboxes, passwords and quotas'],['Forwarders','forwarders',10,'Forward addresses to other mailboxes'],
         ['Email Routing','email-routing',10,'Choose local or remote mail delivery for a domain'],['Autoresponders','autoresponders',10,'Send automatic replies while away'],
-        ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','soon-mailing-lists',7,'Run discussion and announcement lists',SOON],
+        ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','mailing-lists',7,'Run discussion and announcement lists'],
         ['Track Delivery','track-delivery',4,'Follow messages through the mail server'],['Global Email Filters','global-email-filters',11,'Filter mail for every address in the account'],
         ['Email Filters','email-filters',11,'Sort or discard mail for one address'],['Email Deliverability','email-deliverability',11,'Check MX, SPF, DKIM and DMARC records'],
-        ['Address Importer','soon-address-importer',8,'Create many addresses or forwarders from a file',SOON],['Spam Filters','spam-filters',11,'Move server-classified spam out of the inbox'],
-        ['Encryption','soon-encryption',3,'Manage keys for encrypted mail',SOON],['Challenge-Response Filter','soon-challenge-response',11,'Hold mail from unknown senders until they confirm',SOON],
-        ['Configure Greylisting','soon-greylisting',14,'Delay first-time senders to reduce spam',SOON],['Email Disk Usage','email-disk-usage',4,'See storage used by each mailbox']]},
+        ['Address Importer','address-importer',8,'Create many addresses or forwarders from a file'],['Spam Filters','spam-filters',11,'Move server-classified spam out of the inbox'],
+        ['Encryption','encryption',3,'Manage keys for encrypted mail'],['Challenge-Response Filter','challenge-response',11,'Hold mail from unknown senders for review'],
+        ['Configure Greylisting','greylisting',14,'Delay first-time senders to reduce spam'],['Email Disk Usage','email-disk-usage',4,'See storage used by each mailbox']]},
     {label:'Files',tools:[['File Manager','files',0,'Browse, upload and edit website files'],['Images','files',0,'Resize and convert pictures from the file list'],
         ['Directory Privacy','directory-privacy',3,'Password-protect website folders'],['Disk Usage','usage',4,'Measure actual account storage'],
         ['Website Backups','backups',0,'Back up and restore website files'],['Trash','trash',0,'Recover files and folders'],['SFTP Access','sftp',3,'Manage keys for file transfer'],
@@ -213,6 +213,11 @@ if(page==='web-disk'){await webDiskView(epoch);return;}
 if(page==='dynamic-dns'){await dynamicDnsView(epoch);return;}
 if(page==='site-publisher'){await sitePublisherView(epoch);return;}
 if(page==='website-builder'){await websiteBuilderView(epoch);return;}
+if(page==='address-importer'){await addressImporterView(epoch);return;}
+if(page==='mailing-lists'){await mailingListsView(epoch);return;}
+if(page==='greylisting'){await greylistingView(epoch);return;}
+if(page==='challenge-response'){await challengeResponseView(epoch);return;}
+if(page==='encryption'){await encryptionView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}

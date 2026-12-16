@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
+[Unit]
+Description=almaPanel Postfix policy service (greylisting and mailing-list rules)
+Before=postfix.service
+
+[Service]
+User=almapanel-policy
+Group=postfix
+StateDirectory=almapanel-policy
+StateDirectoryMode=0700
+UMask=0007
+ExecStart=/usr/bin/python3 -I /etc/almapanel-policy/policy-service.py
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/spool/postfix/private
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

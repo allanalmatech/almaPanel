@@ -549,6 +549,13 @@ def sftp(db, user, account, method, body, ip):
 
 
 MAIL_VIEWS = {'rules', 'usage', 'track', 'deliverability'}
+MAIL_EXTRA_FIELDS = {
+    'import': ('content',), 'list_save': ('address', 'settings'), 'list_remove': ('address',),
+    'greylisting': ('enabled',), 'hold': ('address', 'settings'), 'held': ('address',),
+    'held_release': ('address', 'ids', 'allow'), 'held_delete': ('address', 'ids'),
+    'keys': ('address',), 'key_generate': ('address', 'passphrase'), 'key_import': ('address', 'key'),
+    'key_export': ('address', 'fingerprint', 'secret', 'passphrase'), 'key_delete': ('address', 'fingerprint'),
+}
 
 
 def mail(db, user, account, method, body, ip, env=None):
@@ -562,7 +569,15 @@ def mail(db, user, account, method, body, ip, env=None):
         return c.rpc(f'mail.{tool}', name=account['name'], domain=query.get('domain', [None])[0],
                      query=query.get('query', [''])[0])
     action = allowed(body, {'domain', 'create', 'password', 'quota', 'state', 'retire', 'restore',
-                            'forward', 'unforward', 'default', 'autoresponder', 'filters', 'spam'})
+                            'forward', 'unforward', 'default', 'autoresponder', 'filters', 'spam',
+                            'import', 'list_save', 'list_remove', 'greylisting', 'hold', 'held', 'held_release',
+                            'held_delete', 'keys', 'key_generate', 'key_import', 'key_export', 'key_delete'})
+    if action in MAIL_EXTRA_FIELDS:
+        fields = {key: body.get(key) for key in MAIL_EXTRA_FIELDS[action]}
+        result = c.rpc(f'mail.{action}', name=account['name'], **fields)
+        if action not in ('held', 'keys', 'key_export'):
+            c.audit(db, user['id'], f'mail.{action}', account['id'], ip)
+        return result
     if action in ('default', 'autoresponder', 'filters', 'spam'):
         if action == 'default':
             host = c.domain(body.get('domain'))

@@ -855,6 +855,12 @@ def dispatch(operation,args):
             raise ValueError('Configure the off-site repository first.')
         run(['/usr/bin/systemctl', '--no-block', 'start', 'almapanel-offsite-backup.service'], timeout=10)
         return {'message': 'Off-site backup requested. Refresh status to track the run.'}
+    if operation == 'mail.policy_sync':
+        settings = mail.profile()
+        if not settings:
+            raise ValueError('Managed mail is not installed.')
+        mail.apply(registry(), settings, run, atomic)
+        return {'message': 'Mail maps and policy rules rewritten.'}
     if operation == 'runtime.list':
         capabilities = runtime_capabilities()
         return {'default_php': capabilities['default_php'],
