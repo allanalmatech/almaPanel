@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
+# almaPanel SSH Access: key-only shell logins for hosting accounts, inside a bubblewrap jail.
+Port @PORT@
+ListenAddress @LISTEN@
+HostKey /etc/almapanel/ssh/host_ed25519
+PidFile /run/almapanel-ssh/sshd.pid
+UsePAM yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PermitRootLogin no
+AllowUsers ap_*
+AuthorizedKeysFile /etc/almapanel-ssh-keys/%u
+StrictModes yes
+DisableForwarding yes
+PermitUserRC no
+PermitUserEnvironment no
+PermitTTY yes
+MaxAuthTries 4
+MaxSessions 4
+LoginGraceTime 30
+ClientAliveInterval 120
+ClientAliveCountMax 5
+LogLevel VERBOSE
+# Runs through the jail shell, so SFTP on this listener sees only the jailed folders.
+Subsystem sftp @SFTP_SERVER@

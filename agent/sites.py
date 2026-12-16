@@ -190,6 +190,9 @@ def render(base, php_run, account, host, meta, suspended=False):
             ' }\n'
             ' location ~* \\.php$ { return 404; }\n'
         )
+    if not suspended and kind != 'redirect':
+        from agent.modsecurity import render as render_modsecurity
+        content = render_modsecurity(site_for(meta, site['target']) if kind == 'alias' else site) + content
     http = content
     if paths and site.get('force_https') and not suspended:
         http = f' location / {{ return 301 https://{host}$request_uri; }}\n'

@@ -1,0 +1,38 @@
+#!/bin/bash
+# Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
+# Login shell for almaPanel SSH Access. Runs bash inside a bubblewrap jail that
+# shows /usr, a few /etc files and only this account's own folders.
+set -euo pipefail
+umask 027
+user=$(/usr/bin/id -un)
+[[ $user =~ ^ap_[a-z][a-z0-9]{2,15}$ ]] || { echo 'SSH access is not available for this login.' >&2; exit 1; }
+account=${user#ap_}
+home=/srv/almapanel/accounts/$account
+uid=$(/usr/bin/id -u)
+gid=$(/usr/bin/id -g)
+if [[ ${1:-} == -c ]]; then
+ # Non-interactive command (scp, rsync, git): a new session blocks terminal injection.
+ command=(/usr/bin/bash -c "${2:-}")
+ session=(--new-session)
+else
+ command=(/usr/bin/bash --login)
+ session=()
+fi
+exec /usr/bin/bwrap \
+ --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try --die-with-parent "${session[@]}" \
+ --hostname "$account" \
+ --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+ --ro-bind-try /opt /opt --ro-bind /etc/alternatives /etc/alternatives \
+ --ro-bind-try /etc/ssl /etc/ssl --ro-bind-try /etc/pki /etc/pki --ro-bind-try /etc/ca-certificates /etc/ca-certificates \
+ --ro-bind-try /etc/crypto-policies /etc/crypto-policies --ro-bind-try /etc/php /etc/php --ro-bind-try /etc/php.ini /etc/php.ini \
+ --ro-bind-try /etc/php.d /etc/php.d --ro-bind /etc/resolv.conf /etc/resolv.conf --ro-bind /etc/hosts /etc/hosts \
+ --ro-bind-try /etc/localtime /etc/localtime --ro-bind-try /etc/nsswitch.conf /etc/nsswitch.conf \
+ --file 11 /etc/passwd --file 12 /etc/group \
+ --proc /proc --dev /dev --tmpfs /tmp --tmpfs /run --dir /srv/almapanel/accounts \
+ --dir "$home" --bind "$home/public_html" "$home/public_html" --bind "$home/runtime" "$home/runtime" \
+ --setenv HOME "$home" --setenv USER "$user" --setenv LOGNAME "$user" --setenv SHELL /usr/bin/bash \
+ --setenv PATH /usr/local/bin:/usr/bin:/bin --setenv PS1 "$account:\\w\\$ " --unsetenv SSH_AUTH_SOCK \
+ --chdir "$home/public_html" \
+ "${command[@]}" \
+ 11< <(printf 'root:x:0:0::/:/usr/sbin/nologin\n%s:x:%s:%s::%s:/usr/bin/bash\nnobody:x:65534:65534::/:/usr/sbin/nologin\n' "$user" "$uid" "$gid" "$home") \
+ 12< <(printf 'root:x:0:\n%s:x:%s:\nnogroup:x:65534:\n' "$user" "$gid")

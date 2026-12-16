@@ -255,6 +255,8 @@ def api(env, body, db, headers):
             return hosting.files(db, user, account, method, env, body, ip)
         if action == 'mail':
             return hosting.mail(db, user, account, method, body, ip, env)
+        if action == 'ssh':
+            return hosting.ssh(db, user, account, method, body, ip)
         if action == 'sftp':
             return hosting.sftp(db, user, account, method, body, ip)
         if action == 'site-security':
@@ -289,6 +291,12 @@ def api(env, body, db, headers):
             return hosting.dns(db, user, account, method, env, body, ip)
         if action == 'dynamic-dns':
             return hosting.dynamic_dns(db, user, account, method, body, ip)
+        if action == 'leech':
+            return hosting.leech_protection(db, user, account, method, env, body, ip)
+        if action == 'modsecurity':
+            return hosting.modsecurity(db, user, account, method, env, body, ip)
+        if action == 'malware':
+            return hosting.malware_scanner(db, user, account, method, body, ip)
         if action == 'web-disk':
             return hosting.web_disk(db, user, account, method, body, ip)
         if action == 'ftp':

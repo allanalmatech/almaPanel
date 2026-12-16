@@ -150,6 +150,16 @@ def databases(db, user, account, method, body, ip):
     return result
 
 
+def malware_scanner(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('malware.status', name=account['name'])
+    action = allowed(body, {'scan', 'schedule', 'quarantine'})
+    fields = {'scan': (), 'schedule': ('weekly',), 'quarantine': ('paths',)}[action]
+    result = c.rpc('malware.' + action, name=account['name'], **{key: body.get(key) for key in fields})
+    c.audit(db, user['id'], 'malware.' + action, account['id'], ip)
+    return result
+
+
 def web_disk(db, user, account, method, body, ip):
     if method == 'GET':
         return c.rpc('webdisk.get', name=account['name'])
@@ -523,6 +533,30 @@ def site_security(db, user, account, method, env, body, ip):
     return result
 
 
+def leech_protection(db, user, account, method, env, body, ip):
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    host = c.domain(query.get('domain', [''])[0] if method == 'GET' else body.get('domain'))
+    find_domain(db, account, host)
+    if method == 'GET':
+        return c.rpc('leech.list', name=account['name'], domain=host)
+    action = allowed(body, {'set', 'unlock'})
+    result = c.rpc('leech.' + action, name=account['name'], domain=host, path=body.get('path'), limit=body.get('limit'))
+    c.audit(db, user['id'], 'leech.' + action, host, ip)
+    return result
+
+
+def modsecurity(db, user, account, method, env, body, ip):
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    host = c.domain(query.get('domain', [''])[0] if method == 'GET' else body.get('domain'))
+    find_domain(db, account, host)
+    if method == 'GET':
+        return c.rpc('modsec.get', name=account['name'], domain=host)
+    allowed(body, {'set'})
+    result = c.rpc('modsec.set', name=account['name'], domain=host, settings=body.get('settings'))
+    c.audit(db, user['id'], 'modsec.set', host, ip)
+    return result
+
+
 def site_options(db, user, account, method, env, body, ip):
     query = parse_qs(env.get('QUERY_STRING', ''))
     host = c.domain(query.get('domain', [''])[0] if method == 'GET' else body.get('domain'))
@@ -535,6 +569,16 @@ def site_options(db, user, account, method, env, body, ip):
         raise c.Problem('Choose indexes, error pages, hotlink protection or MIME types.')
     result = c.rpc('site_options.set', name=account['name'], domain=host, section=section, values=body.get('values'))
     c.audit(db, user['id'], f'site_options.{section}', host, ip)
+    return result
+
+
+def ssh(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('ssh.list', name=account['name'])
+    action = allowed(body, {'add', 'remove'})
+    result = c.rpc(f'ssh.{action}', name=account['name'], public_key=body.get('public_key'),
+                   label=body.get('label'), fingerprint=body.get('fingerprint'))
+    c.audit(db, user['id'], f'ssh.{action}', account['id'], ip)
     return result
 
 

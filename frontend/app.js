@@ -56,8 +56,8 @@ const catalog=[
     {label:'Security',tools:[['SSL/TLS','tls',3,'Issue or install website certificates'],['SSL/TLS Status','ssl-status',3,'Check certificate expiry for each website'],
         ['IP Blocker','ip-blocker',11,'Block website visitors by IP address or network'],['Hotlink Protection','hotlink',11,'Stop other websites embedding your media'],
         ['Two-Factor Authentication','two-factor',3,'Require an authenticator code to sign in'],['API Tokens','tokens',3,'Manage read-only access to hosting data'],
-        ['SSH Access','soon-ssh-access',5,'Manage keys for secure shell access',SOON],['Leech Protection','soon-leech-protection',11,'Lock shared passwords for protected folders',SOON],
-        ['ModSecurity','soon-modsecurity',11,'Web application firewall rules for your websites',SOON],['Malware Scanner','soon-malware-scanner',11,'Scan website files for known malware',SOON]]},
+        ['SSH Access','ssh-access',5,'Manage keys for secure shell access'],['Leech Protection','leech-protection',11,'Lock shared passwords for protected folders'],
+        ['ModSecurity','modsecurity',11,'Web application firewall rules for your websites'],['Malware Scanner','malware-scanner',11,'Scan website files for known malware']]},
     {label:'Software',tools:[['PHP Settings','php',5,'Manage resource settings and errors for your PHP-FPM pool'],['Optimize Website','optimize',4,'Compress text content so pages load faster'],
         ['PHP Version Manager','php-versions',5,'Choose a PHP version for each website'],['App Installer','app-installer',15,'Install WordPress, Easy Web and ClassicPress'],
         ['Setup Node.js App','nodejs',5,'Run a Node.js application behind your domain'],['Setup Python App','python',5,'Run a Python application behind your domain'],
@@ -218,6 +218,10 @@ if(page==='mailing-lists'){await mailingListsView(epoch);return;}
 if(page==='greylisting'){await greylistingView(epoch);return;}
 if(page==='challenge-response'){await challengeResponseView(epoch);return;}
 if(page==='encryption'){await encryptionView(epoch);return;}
+if(page==='ssh-access'){await sshAccessView(epoch);return;}
+if(page==='leech-protection'){await leechProtectionView(epoch);return;}
+if(page==='modsecurity'){await modSecurityView(epoch);return;}
+if(page==='malware-scanner'){await malwareScannerView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}

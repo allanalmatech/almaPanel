@@ -638,3 +638,122 @@ async function encryptionView(epoch) {
     };
     select.onchange = () => load().catch(error => notice(error.message));
 }
+
+// ---- Security tools added in alpha.33 ----------------------------------------------
+
+async function sshAccessView(epoch) {
+    const base = boundAccount();
+    const endpoint = base + 'ssh';
+    const info = await api(endpoint);
+    if (!activeView(epoch, base)) return;
+    view('SSH Access', 'Sign in to a jailed shell with an SSH key to run Git, Composer, Node.js and other command-line tools.',
+        '<section class="panel">' + (info.available ?
+            `<p>Username <code>${esc(info.username)}</code> · Port ${esc(info.port)} · ${info.listen === '127.0.0.1' ? 'Local to the server; reach it through an SSH tunnel.' : 'Connect with this server’s hostname.'}</p>
+             <pre class="hosting-log">ssh -p ${esc(info.port)} ${esc(info.username)}@SERVER</pre>` +
+            table(['Key', 'Fingerprint', ''], info.keys.map((key, index) => [esc(key.label), `<code>${esc(key.fingerprint)}</code>`, `<button class="subtle" data-ssh-remove="${index}">Remove</button>`])) +
+            `<form id="ssh-key">${field('label', 'Key label', 'text', 'maxlength="64"')}<label>OpenSSH Ed25519 public key<textarea name="public_key" rows="3" maxlength="1024" required placeholder="ssh-ed25519 …"></textarea></label><button type="submit">Add key</button></form>
+             <p class="note">The shell sees only this account’s public_html and runtime folders. Agent and port forwarding are off. The shell runs with the same permissions as your website’s PHP.</p>`
+            : '<p>The server administrator needs to run <code>installer/enable-ssh.sh enable</code> first. SFTP Access offers key-only file transfer.</p>') + '</section>');
+    if (!info.available) return;
+    form('#ssh-key', async fields => {
+        notice((await api(endpoint, {action: 'add', label: fields.label, public_key: fields.public_key.trim()})).message);
+        if (activeView(epoch, base)) await route();
+    });
+    actionHandler($('#main'), '[data-ssh-remove]', async button => {
+        const key = info.keys[Number(button.dataset.sshRemove)];
+        if (!await confirmed(`Remove SSH key ${key.label}?`)) return;
+        notice((await api(endpoint, {action: 'remove', fingerprint: key.fingerprint})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}
+
+async function leechProtectionView(epoch) {
+    const base = boundAccount();
+    const picker = await websitePicker(base, 'leech-domain');
+    if (!activeView(epoch, base)) return;
+    view('Leech Protection', 'Lock a protected folder’s login when it is used from too many places.',
+        `<section class="panel">${picker.html}<div id="leech-body"></div>
+         <p class="note">almaPanel counts the different IP addresses that signed in successfully during the last two hours, checked every five minutes. Add protected folders in Directory Privacy.</p></section>`);
+    const select = $('#leech-domain');
+    const load = async () => {
+        const domain = select.value;
+        if (!domain) { $('#leech-body').replaceChildren(); return; }
+        const data = await api(base + 'leech?domain=' + encodeURIComponent(domain));
+        if (!activeView(epoch, base) || select.value !== domain) return;
+        $('#leech-body').innerHTML = data.rules.length ? table(['Folder', 'Login', 'Maximum addresses in 2 hours', 'Status', ''], data.rules.map((rule, index) => [
+            `<code>${esc(rule.path)}</code>`, esc(rule.username),
+            `<input type="number" min="0" max="50" value="${esc(rule.limit || 0)}" data-leech-limit="${index}" aria-label="Maximum addresses for ${esc(rule.path)}">`,
+            rule.locked ? `<span class="badge">Locked ${esc(new Date(rule.locked * 1000).toLocaleString())}</span>` : (rule.limit ? 'Watching' : 'Off'),
+            `<button class="subtle" data-leech-save="${index}">Save</button>${rule.locked ? ` <button data-leech-unlock="${index}">Unlock</button>` : ''}`]))
+            : '<p>This website has no password-protected folders. <a href="#directory-privacy">Open Directory Privacy</a></p>';
+        actionHandler($('#leech-body'), '[data-leech-save]', async button => {
+            const index = Number(button.dataset.leechSave);
+            const limit = Number($(`[data-leech-limit="${index}"]`).value);
+            notice((await api(base + 'leech', {action: 'set', domain, path: data.rules[index].path, limit})).message); await load();
+        });
+        actionHandler($('#leech-body'), '[data-leech-unlock]', async button => {
+            notice((await api(base + 'leech', {action: 'unlock', domain, path: data.rules[Number(button.dataset.leechUnlock)].path})).message); await load();
+        });
+    };
+    select.onchange = () => load().catch(error => notice(error.message));
+    if (picker.domains.length === 1) { select.value = picker.domains[0].name; await load(); }
+}
+
+async function modSecurityView(epoch) {
+    const base = boundAccount();
+    const picker = await websitePicker(base, 'modsec-domain');
+    if (!activeView(epoch, base)) return;
+    view('ModSecurity', 'A web application firewall with the OWASP Core Rule Set blocks common attacks such as SQL injection and cross-site scripting.',
+        `<section class="panel">${picker.html}<div id="modsec-body"></div></section>`);
+    const select = $('#modsec-domain');
+    const load = async () => {
+        const domain = select.value;
+        if (!domain) { $('#modsec-body').replaceChildren(); return; }
+        const data = await api(base + 'modsecurity?domain=' + encodeURIComponent(domain));
+        if (!activeView(epoch, base) || select.value !== domain) return;
+        if (!data.available) { $('#modsec-body').innerHTML = '<p>The server administrator needs to run <code>installer/enable-modsecurity.sh enable</code> first.</p>'; return; }
+        const s = data.settings;
+        $('#modsec-body').innerHTML = `<form id="modsec-form"><fieldset class="template-picker"><legend>Protection</legend>
+            ${[['off', 'Off'], ['detect', 'Detection only: log attacks, do not block'], ['on', 'On: block attacks']].map(([v, l]) => `<label><input type="radio" name="mode" value="${v}"${s.mode === v ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</fieldset>
+            <label>Disabled rule IDs, separated by spaces<input name="rules" value="${esc(s.disabled_rules.join(' '))}" placeholder="942100 920350"></label>
+            <button type="submit">Apply</button></form>
+            <p class="note">Start with Detection only, check the events below for a few days, and disable any rule that flags normal use of your site before turning blocking on.</p>
+            <h2>Recent events</h2>` + table(['Time', 'Client', 'Request', 'Status', 'Rules'], data.events.map(event => [esc(event.time), esc(event.client), `<code>${esc(event.request)}</code>`, esc(event.status),
+                event.messages.map(m => `<code>${esc(m.rule)}</code> ${esc(m.message)}`).join('<br>')]));
+        form('#modsec-form', async fields => {
+            const disabled_rules = (fields.rules || '').split(/[\s,]+/).filter(Boolean);
+            notice((await api(base + 'modsecurity', {action: 'set', domain, settings: {mode: fields.mode, disabled_rules}})).message); await load();
+        });
+    };
+    select.onchange = () => load().catch(error => notice(error.message));
+    if (picker.domains.length === 1) { select.value = picker.domains[0].name; await load(); }
+}
+
+async function malwareScannerView(epoch) {
+    const base = boundAccount();
+    const endpoint = base + 'malware';
+    const data = await api(endpoint);
+    if (!activeView(epoch, base)) return;
+    const labels = {never: 'No scan yet', running: 'Scanning…', finished: 'Finished', failed: 'The last scan did not finish'};
+    view('Malware Scanner', 'Scan website files with ClamAV and move infected files to Trash.',
+        '<section class="panel">' + (!data.available ? '<p>The server administrator needs to run <code>installer/enable-malware-scanner.sh</code> first.</p>' :
+        `<p><strong>${esc(labels[data.status])}</strong>${data.started ? ' · started ' + esc(new Date(data.started * 1000).toLocaleString()) : ''}</p>
+         <div class="toolbar"><button id="mw-scan"${data.status === 'running' ? ' disabled' : ''}>Scan public_html now</button><button id="mw-refresh" class="subtle">Refresh</button>
+         <label><input type="checkbox" id="mw-weekly"${data.weekly ? ' checked' : ''}> Scan every week</label></div>` +
+        (data.status === 'finished' && !data.findings.length ? '<p>No threats were found.</p>' : '') +
+        (data.findings.length ? `<h2>Found ${esc(data.findings.length)} infected files</h2><div class="toolbar"><button id="mw-quarantine">Move selected to Trash</button></div>` +
+            table(['', 'File', 'Detection'], data.findings.map((item, index) => [`<input type="checkbox" data-mw="${index}" checked aria-label="Select ${esc(item.path)}">`,
+                `<code>public_html/${esc(item.path)}</code>`, esc(item.signature)])) : '') +
+        '<p class="note">Scans read files with your account’s permissions at low priority. A detection can be a false positive; files moved to Trash can be restored.</p>') + '</section>');
+    if (!data.available) return;
+    actionHandler($('#main'), '#mw-scan', async () => { notice((await api(endpoint, {action: 'scan'})).message); if (activeView(epoch, base)) await route(); });
+    actionHandler($('#main'), '#mw-refresh', route);
+    $('#mw-weekly').onchange = async event => { try { notice((await api(endpoint, {action: 'schedule', weekly: event.target.checked})).message); } catch (error) { notice(error.message); event.target.checked = !event.target.checked; } };
+    if ($('#mw-quarantine')) actionHandler($('#main'), '#mw-quarantine', async () => {
+        const paths = [...document.querySelectorAll('[data-mw]:checked')].map(box => data.findings[Number(box.dataset.mw)].path);
+        if (!paths.length) throw Error('Select at least one file.');
+        if (!await confirmed(`Move ${paths.length} files to Trash?`)) return;
+        notice((await api(endpoint, {action: 'quarantine', paths})).message); if (activeView(epoch, base)) await route();
+    });
+    if (data.status === 'running') setTimeout(() => { if (activeView(epoch, base)) route(); }, 15000);
+}
