@@ -150,6 +150,16 @@ def databases(db, user, account, method, body, ip):
     return result
 
 
+def web_disk(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('webdisk.get', name=account['name'])
+    action = allowed(body, {'enable', 'disable'})
+    fields = {key: body.get(key) for key in ('username', 'password', 'folder')} if action == 'enable' else {}
+    result = c.rpc('webdisk.' + action, name=account['name'], **fields)
+    c.audit(db, user['id'], 'webdisk.' + action, account['id'], ip)
+    return result
+
+
 def ftp_accounts(db, user, account, method, body, ip):
     if method == 'GET':
         return c.rpc('ftp.list', name=account['name'])

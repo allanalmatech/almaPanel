@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, file_tools, ftp, mail, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites
+from agent import databases, dns, files, file_tools, ftp, mail, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites, webdisk
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -893,6 +893,7 @@ def dispatch(operation,args):
         try:
             sftp_access.sync(account, meta, atomic)
             sync_apps(account, meta, state == 'active')
+            webdisk.sync_state(account, meta, state == 'active', run)
             if meta.get('ftp_accounts') and ftp.profile():
                 ftp.apply(data, atomic)
             if meta.get('remote_db_hosts'):
@@ -1025,6 +1026,9 @@ def dispatch(operation,args):
             'engine': login['engine'], 'database': login['database'], 'username': login['username'],
             'password': password, 'content': args.get('content', ''),
         })
+    if operation.startswith('webdisk.'):
+        return webdisk.manage(operation, account, data, args, run, atomic, configs, unit_config, WEB_USER,
+                              lambda: save(data))
     if operation.startswith('ftp.'):
         if operation == 'ftp.sync':
             if ftp.profile():

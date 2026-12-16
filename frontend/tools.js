@@ -383,3 +383,35 @@ async function ftpAccountsView(epoch) {
         if (activeView(epoch, base)) await route();
     });
 }
+
+async function webDiskView(epoch) {
+    const base = boundAccount();
+    const endpoint = base + 'web-disk';
+    const data = await api(endpoint);
+    if (!activeView(epoch, base)) return;
+    const how = data.url ? `<h2>Connect</h2><table><tbody>
+        <tr><th>Windows</th><td>File Explorer → This PC → Map network drive → <code>${esc(data.url)}</code></td></tr>
+        <tr><th>macOS</th><td>Finder → Go → Connect to Server → <code>${esc(data.url)}</code></td></tr>
+        <tr><th>Linux</th><td>Files → Other Locations → <code>${esc(data.url.replace('https://', 'davs://'))}</code></td></tr></tbody></table>` : '';
+    view('Web Disk', 'Open your website files as a network drive over HTTPS (WebDAV).',
+        '<section class="panel">' + (!data.available ? '<p>The server administrator needs to run <code>installer/enable-webdisk.sh enable</code> first.</p>' :
+        data.enabled ? `<p><span class="badge">On</span> Username <code>${esc(data.username)}</code> · Folder <code>public_html/${esc(data.folder)}</code></p>${how}
+            <div class="actions"><button id="webdisk-off" class="subtle">Turn off Web Disk</button></div><h2>Change login</h2>` : '<p>Web Disk is off.</p>') +
+        (data.available ? `<form id="webdisk-form">${field('username', 'Username', 'text', `pattern="[a-z][a-z0-9_]{2,31}" maxlength="32" value="${esc(data.username || account.name)}"`)}
+            ${field('folder', 'Folder inside public_html (empty for all of it)', 'text', `maxlength="200" value="${esc(data.folder)}"`).replace(' required', '')}
+            ${passwordFields('webdisk')}<button type="submit">${data.enabled ? 'Save' : 'Turn on Web Disk'}</button></form>
+            <p class="note">Files you add are owned by your hosting account. Locks are advisory, so avoid editing the same file from two computers at once.</p>` : '') + '</section>');
+    if (!data.available) return;
+    bindPassword('webdisk');
+    form('#webdisk-form', async fields => {
+        const password = checkedPassword(fields);
+        if (!password || password.length < 16) throw Error('Enter or generate a password of 16 or more characters.');
+        notice((await api(endpoint, {action: 'enable', username: fields.username, folder: fields.folder, password})).message);
+        if (activeView(epoch, base)) await route();
+    });
+    if ($('#webdisk-off')) actionHandler($('#main'), '#webdisk-off', async () => {
+        if (!await confirmed('Turn off Web Disk? Mapped drives stop working; files are kept.')) return;
+        notice((await api(endpoint, {action: 'disable'})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}

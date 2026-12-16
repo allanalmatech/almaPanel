@@ -283,6 +283,8 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'web-disk':
+            return hosting.web_disk(db, user, account, method, body, ip)
         if action == 'ftp':
             return hosting.ftp_accounts(db, user, account, method, body, ip)
         if action == 'git-repositories':

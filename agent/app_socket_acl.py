@@ -12,14 +12,19 @@ import time
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    # Web Disk sockets live in /run/almapanel-webdisk-ACCOUNT/dav.sock.
+    webdisk = argv[:1] == ['--webdisk']
+    if webdisk:
+        argv = [argv[1], 'webdisk', *argv[2:]] if len(argv) == 3 else []
     if len(argv) != 3:
-        raise SystemExit('usage: app_socket_acl account app web-user')
+        raise SystemExit('usage: app_socket_acl account app web-user | --webdisk account web-user')
     account, app, web_user = argv
     if (not re.fullmatch(r'[a-z][a-z0-9]{2,15}', account)
             or not re.fullmatch(r'[a-z][a-z0-9-]{0,31}', app)
             or not re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}', web_user)):
         raise SystemExit('invalid app socket identity')
-    directory = Path(f'/run/almapanel-app-{account}-{app}')
+    directory = Path(f'/run/almapanel-webdisk-{account}' if webdisk else f'/run/almapanel-app-{account}-{app}')
+    socket_name = 'dav.sock' if webdisk else 'app.sock'
     tenant = pwd.getpwnam('ap_' + account)
     pwd.getpwnam(web_user)
     directory_fd = os.open(directory, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -30,7 +35,7 @@ def main(argv=None):
     socket_fd = None
     for _ in range(50):
         try:
-            socket_fd = os.open('app.sock', os.O_PATH | os.O_NOFOLLOW, dir_fd=directory_fd)
+            socket_fd = os.open(socket_name, os.O_PATH | os.O_NOFOLLOW, dir_fd=directory_fd)
             break
         except FileNotFoundError:
             pass
