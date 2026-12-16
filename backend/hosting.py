@@ -150,6 +150,17 @@ def databases(db, user, account, method, body, ip):
     return result
 
 
+def ftp_accounts(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('ftp.list', name=account['name'])
+    action = allowed(body, {'create', 'password', 'delete'})
+    fields = {'create': ('label', 'folder', 'password', 'write'), 'password': ('login', 'password'),
+              'delete': ('login',)}[action]
+    result = c.rpc('ftp.' + action, name=account['name'], **{key: body.get(key) for key in fields})
+    c.audit(db, user['id'], 'ftp.' + action, body.get('login') or body.get('label'), ip)
+    return result
+
+
 def remote_databases(db, user, account, method, body, ip):
     if method == 'GET':
         return c.rpc('remote_db.list', name=account['name'])

@@ -345,3 +345,41 @@ async function gitVersionControlView(epoch) {
     scope.querySelectorAll('[data-git-branch]').forEach(select => select.onchange = () =>
         send({action: 'branch', name: data.repositories[Number(select.dataset.gitBranch)].name, branch: select.value}).catch(error => notice(error.message)));
 }
+
+async function ftpAccountsView(epoch) {
+    const base = boundAccount();
+    const endpoint = base + 'ftp';
+    const data = await api(endpoint);
+    if (!activeView(epoch, base)) return;
+    view('FTP Accounts', 'Create FTP logins limited to one folder. Connections must use TLS (explicit FTPS).',
+        '<section class="panel">' + (data.available ? `<p>Server: this server’s hostname · Port ${esc(data.port)} · Encryption: <strong>Require explicit FTP over TLS</strong></p>` +
+        table(['Login', 'Folder', 'Access', ''], data.accounts.map((item, index) => [`<code>${esc(item.login)}</code>`, `<code>public_html/${esc(item.folder)}</code>`,
+            item.write ? 'Read and write' : 'Read only',
+            `<button class="subtle" data-ftp-password="${index}">Change password</button> <button class="subtle" data-ftp-delete="${index}">Delete</button>`])) +
+        `<h2>Create FTP login</h2><form id="ftp-create">
+         <label>Login<div class="prefixed"><span>${esc(data.prefix)}</span><input name="label" required pattern="[a-z0-9][a-z0-9_]{0,15}" maxlength="16"></div></label>
+         ${field('folder', 'Folder inside public_html (empty for all of it)', 'text', 'maxlength="200" placeholder="site/uploads"').replace(' required', '')}
+         ${passwordFields('ftp')}
+         <label><input type="checkbox" name="readonly"> Read only</label>
+         <button type="submit">Create login</button></form>`
+        : '<p>The server administrator needs to run <code>installer/enable-ftp.sh enable</code> first. Until then, use SFTP Access.</p>') + '</section>');
+    if (!data.available) return;
+    bindPassword('ftp');
+    form('#ftp-create', async fields => {
+        const password = checkedPassword(fields);
+        if (!password || password.length < 14) throw Error('Enter or generate a password of 14 or more characters.');
+        notice((await api(endpoint, {action: 'create', label: fields.label, folder: fields.folder, password, write: !fields.readonly})).message);
+        if (activeView(epoch, base)) await route();
+    });
+    actionHandler($('#main'), '[data-ftp-password]', async button => {
+        const item = data.accounts[Number(button.dataset.ftpPassword)];
+        const password = prompt(`New password for ${item.login} (14 or more characters)`, generatePassword());
+        if (password) notice((await api(endpoint, {action: 'password', login: item.login, password})).message);
+    });
+    actionHandler($('#main'), '[data-ftp-delete]', async button => {
+        const item = data.accounts[Number(button.dataset.ftpDelete)];
+        if (!await confirmed(`Delete FTP login ${item.login}? Files are kept.`)) return;
+        notice((await api(endpoint, {action: 'delete', login: item.login})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}

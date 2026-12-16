@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, file_tools, mail, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites
+from agent import databases, dns, files, file_tools, ftp, mail, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -893,6 +893,8 @@ def dispatch(operation,args):
         try:
             sftp_access.sync(account, meta, atomic)
             sync_apps(account, meta, state == 'active')
+            if meta.get('ftp_accounts') and ftp.profile():
+                ftp.apply(data, atomic)
             if meta.get('remote_db_hosts'):
                 remote_db.sync(account, meta if state == 'active' else {**meta, 'remote_db_hosts': []}, run)
                 remote_db.apply_firewall(data, run, atomic, remote_db.profile())
@@ -1023,6 +1025,15 @@ def dispatch(operation,args):
             'engine': login['engine'], 'database': login['database'], 'username': login['username'],
             'password': password, 'content': args.get('content', ''),
         })
+    if operation.startswith('ftp.'):
+        if operation == 'ftp.sync':
+            if ftp.profile():
+                ftp.apply(data, atomic)
+            return {'message': 'FTP logins synchronized.'}
+        tenant = pwd.getpwnam('ap_' + account)
+        public = BASE / account / 'public_html'
+        check = lambda path: tenant_files(account, tenant, public, {'action': 'folder_check', 'path': path})
+        return ftp.manage(operation, account, data, args, atomic, lambda: save(data), check)
     if operation.startswith('remote_db.'):
         return remote_db.manage(operation, account, data, args, run, atomic, lambda: save(data))
     if operation.startswith('database.'):
