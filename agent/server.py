@@ -997,6 +997,8 @@ def dispatch(operation,args):
         if host not in data[account]['domains']:
             raise ValueError('Domain does not belong to this account.')
         return metrics.web_requests(account, host)
+    if operation == 'dns.dynamic':
+        return dns.dynamic_update(account, data, args, run, configs, lambda: save(data))
     if operation.startswith('dns.'):
         return dns.replace(operation, account, data, args, run, configs, lambda: save(data))
     if operation == 'wordpress.install':

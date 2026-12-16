@@ -249,3 +249,31 @@ def lookup_answer(host, kind, run):
     output = run(['/usr/bin/dig', '-r', '+time=3', '+tries=1', '+noall', '+answer',
                   '-q', host + '.', '-t', kind], timeout=8)
     return {'hostname': host, 'type': kind, 'answer': output[:8000].splitlines()[:50]}
+
+
+def dynamic_update(account, data, args, run, configs, persist):
+    """Point one A or AAAA name in a tenant-editable managed zone at a new address."""
+    host = domain(args.get('domain'))
+    label = owner(args.get('label'), host)
+    if label == '@' or label.startswith('*') or label.startswith('_'):
+        raise ValueError('Choose a host name such as home or office for dynamic DNS.')
+    address = ipaddress.ip_address(args.get('ip'))
+    if not address.is_global:
+        raise ValueError('Dynamic DNS accepts only public IP addresses.')
+    kind = 'A' if address.version == 4 else 'AAAA'
+    view = replace('dns.tenant.get', account, data, {'domain': host}, run, configs, persist)
+    if not view['active'] or not view['editable']:
+        raise ValueError(view['reason'] or 'This domain has no managed DNS zone.')
+    if label in view['protected_names']:
+        raise ValueError('That name is managed by the server administrator.')
+    current = view['records']
+    if any(item['name'] == label and item['type'] == 'CNAME' for item in current):
+        raise ValueError('That name is a CNAME record. Remove it in Zone Editor first.')
+    existing = [item for item in current if item['name'] == label and item['type'] == kind]
+    if existing == [{'name': label, 'type': kind, 'ttl': 60, 'value': str(address)}]:
+        return {'result': 'nochg', 'ip': str(address)}
+    updated = [item for item in current if not (item['name'] == label and item['type'] == kind)]
+    updated.append({'name': label, 'type': kind, 'ttl': 60, 'value': str(address)})
+    replace('dns.tenant.save', account, data, {'domain': host, 'records': updated, 'revision': view['revision']},
+            run, configs, persist)
+    return {'result': 'good', 'ip': str(address)}

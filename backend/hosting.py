@@ -383,6 +383,83 @@ def packages(db, user, account, method, body, ip, kind):
     return result
 
 
+def ddns_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS ddns_hosts (
+        id INTEGER PRIMARY KEY,
+        account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        domain TEXT NOT NULL,
+        label TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        last_ip TEXT,
+        updated INTEGER,
+        created INTEGER NOT NULL,
+        UNIQUE(account_id, domain, label)
+    )""")
+
+
+def ddns_token(raw):
+    import hashlib
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def dynamic_dns(db, user, account, method, body, ip):
+    if method == 'GET':
+        return [dict(row) for row in db.execute(
+            'SELECT id,domain,label,last_ip,updated,created FROM ddns_hosts WHERE account_id=? ORDER BY domain,label',
+            (account['id'],))]
+    action = allowed(body, {'create', 'rotate', 'remove'})
+    if action == 'create':
+        host = c.domain(body.get('domain'))
+        find_domain(db, account, host)
+        label = body.get('label')
+        if not isinstance(label, str) or not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?){0,3}', label):
+            raise c.Problem('Enter a host name relative to the domain, such as home or office.')
+        if db.execute('SELECT count(*) FROM ddns_hosts WHERE account_id=?', (account['id'],)).fetchone()[0] >= 10:
+            raise c.Problem('An account can have up to 10 dynamic DNS host names.', 409)
+        zone = c.rpc('dns.tenant.get', name=account['name'], domain=host)
+        if not zone['active'] or not zone['editable']:
+            raise c.Problem(zone['reason'] or 'Ask the server administrator to create a managed DNS zone for this domain first.', 409)
+        raw = 'ddns-' + secrets.token_urlsafe(32)
+        db.execute('INSERT INTO ddns_hosts(account_id,domain,label,token_hash,created) VALUES(?,?,?,?,?)',
+                   (account['id'], host, label, ddns_token(raw), int(time.time())))
+        c.audit(db, user['id'], 'ddns.create', f'{label}.{host}', ip)
+        return {'message': 'Dynamic DNS host created. Copy the update URL now; it is shown only once.', 'token': raw}
+    row = db.execute('SELECT * FROM ddns_hosts WHERE id=? AND account_id=?', (body.get('id'), account['id'])).fetchone()
+    if not row:
+        raise c.Problem('Dynamic DNS host not found.', 404)
+    if action == 'remove':
+        db.execute('DELETE FROM ddns_hosts WHERE id=?', (row['id'],))
+        c.audit(db, user['id'], 'ddns.remove', f"{row['label']}.{row['domain']}", ip)
+        return {'message': 'Dynamic DNS host removed. Its DNS record was left in the zone.'}
+    raw = 'ddns-' + secrets.token_urlsafe(32)
+    db.execute('UPDATE ddns_hosts SET token_hash=? WHERE id=?', (ddns_token(raw), row['id']))
+    c.audit(db, user['id'], 'ddns.rotate', f"{row['label']}.{row['domain']}", ip)
+    return {'message': 'New update URL created. The old one no longer works.', 'token': raw}
+
+
+def ddns_update(db, env, ip):
+    """Public endpoint for routers and scripts. The token selects exactly one host name."""
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    header = env.get('HTTP_AUTHORIZATION', '')
+    raw = header[7:] if header.startswith('Bearer ') else query.get('token', [''])[0]
+    if not isinstance(raw, str) or not re.fullmatch(r'ddns-[A-Za-z0-9_-]{43}', raw):
+        raise c.Problem('badauth', 401)
+    row = db.execute('''SELECT h.*, a.name AS account, a.state FROM ddns_hosts h JOIN accounts a ON a.id=h.account_id
+                        WHERE h.token_hash=?''', (ddns_token(raw),)).fetchone()
+    if not row or row['state'] != 'active':
+        raise c.Problem('badauth', 401)
+    address = query.get('ip', [''])[0] or ip
+    if row['updated'] and time.time() - row['updated'] < 60 and row['last_ip'] == address:
+        return {'result': 'nochg', 'ip': address}
+    try:
+        result = c.rpc('dns.dynamic', name=row['account'], domain=row['domain'], label=row['label'], ip=address)
+    except c.Problem as error:
+        raise c.Problem(str(error), 400 if error.status == 502 else error.status) from None
+    db.execute('UPDATE ddns_hosts SET last_ip=?, updated=? WHERE id=?', (result['ip'], int(time.time()), row['id']))
+    c.audit(db, None, 'ddns.update', f"{row['label']}.{row['domain']}", ip)
+    return result
+
+
 def domain_table(db):
     db.execute("""CREATE TABLE IF NOT EXISTS domain_proofs (
         account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

@@ -71,6 +71,7 @@ def initialize():
         security.setup_tables(db)
         schedules.setup_tables(db)
         hosting.domain_table(db)
+        hosting.ddns_table(db)
         notifications.setup_tables(db)
         if not db.execute('SELECT 1 FROM users').fetchone():
             token = STATE / 'setup-token'

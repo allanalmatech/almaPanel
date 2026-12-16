@@ -415,3 +415,46 @@ async function webDiskView(epoch) {
         if (activeView(epoch, base)) await route();
     });
 }
+
+async function dynamicDnsView(epoch) {
+    const base = boundAccount();
+    const endpoint = base + 'dynamic-dns';
+    const [hosts, picker] = await Promise.all([api(endpoint), websitePicker(base, 'ddns-domain')]);
+    if (!activeView(epoch, base)) return;
+    const showUrl = (token, label) => {
+        const url = `${location.origin}/api/ddns/update?token=${encodeURIComponent(token)}`;
+        $('#ddns-secret').innerHTML = `<h2>Update URL for ${esc(label)}</h2><p>Copy it now. It is shown only once.</p><pre class="hosting-log">${esc(url)}</pre>
+            <p>Call it from your router’s custom dynamic DNS setting or from a scheduled task, for example:</p>
+            <pre class="hosting-log">curl -fsS '${esc(url)}'</pre><p>Add <code>&amp;ip=ADDRESS</code> to set a specific address; otherwise the caller’s public address is used.</p>`;
+        $('#ddns-secret').hidden = false;
+    };
+    view('Dynamic DNS', 'Keep a host name pointed at a changing IP address, such as a home or office connection.',
+        `<section class="panel">${table(['Host name', 'Address', 'Last update', ''], hosts.map((item, index) => [
+            `<code>${esc(item.label)}.${esc(item.domain)}</code>`, esc(item.last_ip || '—'),
+            esc(item.updated ? new Date(item.updated * 1000).toLocaleString() : 'Never'),
+            `<button class="subtle" data-ddns-rotate="${index}">New update URL</button> <button class="subtle" data-ddns-remove="${index}">Remove</button>`]))}
+        <h2>Add host name</h2><form id="ddns-create"><div class="compact">${field('label', 'Host name', 'text', 'maxlength="63" placeholder="home"')}${picker.html}</div>
+        <button type="submit">Create</button></form>
+        <p class="note">The domain needs a managed DNS zone that you can edit in Zone Editor. The record is an A or AAAA record with a 60-second TTL.</p></section>
+        <section class="panel" id="ddns-secret" hidden></section>`);
+    form('#ddns-create', async fields => {
+        const result = await api(endpoint, {action: 'create', label: fields.label, domain: $('#ddns-domain').value});
+        notice(result.message);
+        const created = `${fields.label}.${$('#ddns-domain').value}`;
+        await dynamicDnsView(epoch);
+        showUrl(result.token, created);
+    });
+    actionHandler($('#main'), '[data-ddns-rotate]', async button => {
+        const item = hosts[Number(button.dataset.ddnsRotate)];
+        if (!await confirmed(`Create a new update URL for ${item.label}.${item.domain}? The old URL stops working.`)) return;
+        const result = await api(endpoint, {action: 'rotate', id: item.id});
+        notice(result.message);
+        showUrl(result.token, `${item.label}.${item.domain}`);
+    });
+    actionHandler($('#main'), '[data-ddns-remove]', async button => {
+        const item = hosts[Number(button.dataset.ddnsRemove)];
+        if (!await confirmed(`Remove dynamic DNS for ${item.label}.${item.domain}?`)) return;
+        notice((await api(endpoint, {action: 'remove', id: item.id})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}

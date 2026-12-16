@@ -81,6 +81,10 @@ def api(env, body, db, headers):
         c.audit(db, row['id'], 'login', row['id'], ip)
         headers.append(('Set-Cookie', 'alma_session='+raw+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600'))
         return {'csrf': csrf}
+    if path == '/api/ddns/update' and method == 'GET':
+        # Routers can only call a URL, so this public GET changes one DNS record.
+        throttle(db, 'ddns-ip:' + ip, limit=30, window=900)
+        return hosting.ddns_update(db, env, ip)
     authorization = env.get('HTTP_AUTHORIZATION')
     if authorization:
         user = security.authenticate_token(db, authorization, path, method)
@@ -283,6 +287,8 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'dynamic-dns':
+            return hosting.dynamic_dns(db, user, account, method, body, ip)
         if action == 'web-disk':
             return hosting.web_disk(db, user, account, method, body, ip)
         if action == 'ftp':
