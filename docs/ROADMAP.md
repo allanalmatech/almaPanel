@@ -26,12 +26,12 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Track Delivery | Available (alpha.17) | — |
 | Email Deliverability | Available (alpha.29) | MX, SPF, DMARC and active DKIM TXT checks; key management remains in the admin CLI; automated DNS publication pending |
 | Spam Filters | Available (alpha.30) | Optional inbound SpamAssassin classification and per-account Spam-folder filing |
-| Configure Greylisting | Planned (A) | A measured SMTP deferral policy with allowlisting and delivery monitoring |
+| Configure Greylisting | Available (alpha.33) | `enable-mail-policy.sh`; per-account switch; fail-open Postfix policy service |
 | Email Routing | Available (alpha.27) | Local managed mail or remote delivery through public MX per domain |
-| Address Importer | Planned (A) | CSV import that reuses mailbox and forwarder validation |
-| Mailing Lists | Planned (C) | A list manager service and Postfix integration |
-| Encryption | Planned (E) | GnuPG key management per mailbox |
-| Challenge-Response Filter | Planned (E) | Sender confirmation queue; evaluate after spam filtering |
+| Address Importer | Available (alpha.33) | CSV of up to 50 mailboxes and forwarders, validated as one change |
+| Mailing Lists | Available (alpha.33) | Alias expansion; members-only and announcement lists need `enable-mail-policy.sh`. No self-subscribe or archive |
+| Encryption | Available (alpha.33) | GnuPG key pairs and public keys per mailbox; key management only |
+| Challenge-Response Filter | Available (alpha.33) | Holds mail from unknown senders in Held for release; sends no challenge email |
 
 ## Files
 
@@ -41,10 +41,10 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Directory Privacy | Alias → Website Security | — |
 | Disk Usage, Website Backups, SFTP Access | Available | — |
 | Git Deployment | Available | Public repositories only |
-| FTP Accounts | Planned (B) | FTP server with virtual users chrooted to folders, TLS required |
-| Web Disk | Planned (B) | WebDAV over HTTPS with per-account credentials |
-| Backup Wizard | Planned (B) | Guided flow over existing website, database and off-site backups |
-| Git Version Control | Planned (B) | Private repositories, deploy keys and branch deployment under the account UID |
+| FTP Accounts | Available (alpha.33) | `enable-ftp.sh`; vsftpd virtual users chrooted to a folder, TLS required |
+| Web Disk | Available (alpha.33) | `enable-webdisk.sh`; per-account WebDAV service under the account UID |
+| Backup Wizard | Available (alpha.33) | — |
+| Git Version Control | Available (alpha.33) | Deploy key, history, branch or commit deploys with rollback; no build steps |
 | JetBackup 5 (third-party) | Not bundled | Covered by Website Backups and encrypted Off-site Backups |
 
 ## Databases
@@ -53,7 +53,7 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 |---|---|---|
 | Databases (MariaDB and PostgreSQL) | Available (alpha.20) | Separate users, privileges, rename, check and repair |
 | Database Wizard | Available (alpha.20) | — |
-| Remote Database Access | Planned (B) | Host-restricted grants and firewall rules |
+| Remote Database Access | Available (alpha.33) | `enable-remote-databases.sh`; MariaDB only, optional nftables allowlist |
 | phpMyAdmin | Available (alpha.20) | `installer/enable-phpmyadmin.sh`; single sign-on per account |
 
 ## Domains
@@ -64,18 +64,18 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Redirects | Alias → Domains | — |
 | WordPress Management | Available | Install only; updates and plugins planned with App Installer |
 | Zone Editor | Available (alpha.29) | Authorized users edit existing zones for verified domains; admins own zone creation and removal |
-| Dynamic DNS | Planned (D) | Token-protected update endpoint for managed zones |
-| Site Publisher | Planned (D) | Starter page templates |
-| Website Builder (SitePad and Sitejet are third-party) | Planned (D) | Original drag-and-drop page builder |
+| Dynamic DNS | Available (alpha.33) | Tenant-editable managed zone and public panel URL |
+| Site Publisher | Available (alpha.33) | Four starter templates |
+| Website Builder (SitePad and Sitejet are third-party) | Available (alpha.33) | Original drag-and-drop builder publishing static HTML |
 
 ## Metrics
 
 | Tool | Status | What it needs |
 |---|---|---|
 | Metrics | Available | Recent requests and processes |
-| Visitors, Errors, Raw Access Logs | Planned (D) | Account-scoped views and downloads of Nginx logs |
-| Bandwidth, Visitor Statistics | Planned (D) | Log aggregation into daily totals and charts |
-| Resource Usage | Planned (D) | Per-account cgroup accounting and limits |
+| Visitors, Errors, Raw Access Logs | Available (alpha.33) | `enable-hosting-tools.sh` refreshes sites and adds log rotation |
+| Bandwidth, Visitor Statistics | Available (alpha.33) | Up to 14 days of rotated logs |
+| Resource Usage | Available (alpha.33) | Five-minute sampler; monitoring only, quotas not enforced |
 
 ## Security
 
@@ -86,10 +86,10 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | IP Blocker | Alias → Website Security | — |
 | Two-Factor Authentication | Alias → Preferences | — |
 | Hotlink Protection | Available (alpha.16) | — |
-| SSH Access | Planned (C) | Jailed shell after an isolation review; SFTP keys exist |
-| Leech Protection | Planned (E) | Sign-in counting for protected folders |
-| ModSecurity | Planned (E) | ModSecurity for Nginx with the OWASP Core Rule Set, per distribution |
-| Malware Scanner (cPGuard and Imunify360 are third-party) | Planned (E) | Scheduled scans, for example with ClamAV, under the account UID |
+| SSH Access | Available (alpha.33) | `enable-ssh.sh`; key-only bubblewrap jail on a separate listener |
+| Leech Protection | Available (alpha.33) | Five-minute timer from `enable-hosting-tools.sh` |
+| ModSecurity | Available on Ubuntu 24.04 (alpha.33) | `enable-modsecurity.sh`; no Amazon Linux 2023 package |
+| Malware Scanner (cPGuard and Imunify360 are third-party) | Available (alpha.33) | `enable-malware-scanner.sh`; ClamAV under the account UID, weekly opt-in |
 
 ## Software
 
@@ -117,24 +117,30 @@ tool under a familiar name), **Planned** (phase in brackets), **Not applicable**
 | Tool | Status | What it needs |
 |---|---|---|
 | Preferences, Operation History, Notifications | Available | — |
-| Change Language | Planned (E) | Translated interface text |
+| Change Language | Available (alpha.33) | French and Kiswahili for navigation, dashboard and common controls |
 | Support & About, Feature Availability | Available | — |
-| Billing | Planned (E) | Integration with a billing system |
+| Billing | Available (alpha.33) | Built-in ledger: prices, invoices and recorded payments; no online payments |
 
-## Phases
+## Server setup for alpha.33 tools
 
-- **A – Email:** done in alpha.17: default address, autoresponders, filters, disk
-  usage, delivery tracking, deliverability checks and admin-managed DKIM. Remaining: spam
-  filtering and greylisting, importer.
-- **B – Files and databases:** FTP accounts, Web Disk, backup and database wizards,
-  private Git, remote database access and a web database manager.
-- **C – Runtimes:** PHP versions, Node.js and Python apps, application manager,
-  app installer, PEAR and Perl packages, SSH access, mailing lists.
-- **D – Domains and metrics:** tenant zone editor shipped in alpha.29; dynamic DNS, publisher and
-  builder, visitor, error, bandwidth and resource views.
-- **E – Security and account:** ModSecurity, malware scanning, leech protection,
-  mail encryption, challenge-response filtering, languages and billing.
+Each optional service is enabled by an administrator script; the dashboard tool
+explains when it is not set up yet.
 
-Each tool is finished only after validation in the agent, rollback on failed
-service checks, unit or real-service tests, browser tests and installed Amazon
-Linux acceptance.
+| Script | Enables |
+|---|---|
+| `installer/enable-hosting-tools.sh` | Site log rotation, extended access logs, Resource Usage sampler, Leech Protection timer |
+| `installer/enable-ftp.sh` | FTP Accounts (vsftpd, FTPS) |
+| `installer/enable-webdisk.sh` | Web Disk |
+| `installer/enable-remote-databases.sh` | Remote Database Access |
+| `installer/enable-mail-policy.sh` | Greylisting and restricted mailing lists |
+| `installer/enable-ssh.sh` | SSH Access |
+| `installer/enable-modsecurity.sh` | ModSecurity (Ubuntu 24.04) |
+| `installer/enable-malware-scanner.sh` | Malware Scanner |
+
+## Status
+
+All requested dashboard tools have an implementation as of alpha.33; none show a
+Planned badge. Each tool is finished only after validation in the agent, rollback
+on failed service checks, unit or real-service tests, browser tests and installed
+Amazon Linux acceptance. Installed acceptance is still required for every
+alpha.33 tool.

@@ -1,4 +1,30 @@
 # Changelog
+## 0.1.0-alpha.33 — remaining dashboard tools
+
+Every tool that showed a Planned badge now has an implementation. Optional host
+services are enabled with the scripts listed in docs/ROADMAP.md.
+
+- Metrics: Visitors, Errors, Bandwidth, Raw Access Logs, Visitor Statistics and
+  Resource Usage. Site logs gain referrer, browser and signed-in user fields, a
+  per-site error log and 14-day rotation; a five-minute sampler records account
+  CPU, memory, processes, disk and inodes.
+- Files and databases: Backup Wizard; Remote Database Access for MariaDB with
+  mirrored grants and an optional nftables allowlist; Git Version Control with a
+  deploy key, pinned provider host keys, history, atomic deploys and rollback;
+  FTP Accounts on vsftpd with TLS-only virtual users; Web Disk as a per-account
+  WebDAV service behind Nginx.
+- Domains: Dynamic DNS with hashed per-host tokens and a throttled update URL;
+  Site Publisher templates; an original drag-and-drop Website Builder.
+- Email: Address Importer, Mailing Lists, Greylisting through a fail-open
+  Postfix policy service, a Challenge-Response Filter that holds unknown senders
+  without sending challenges, and per-mailbox GnuPG key management.
+- Security: SSH Access in a bubblewrap jail on a separate listener, Leech
+  Protection for protected folders, ModSecurity with the OWASP Core Rule Set on
+  Ubuntu 24.04, and a ClamAV Malware Scanner running under the account UID.
+- Account: Change Language (French and Kiswahili) and Billing with package
+  prices, invoices, recorded payments and optional monthly invoicing.
+- A Chromium smoke test opens every new tool (`tests/e2e/tools_smoke.py`).
+
 ## 0.1.0-alpha.32 — application runtimes
 
 - Add a root-owned runtime capability registry and per-website PHP-FPM version

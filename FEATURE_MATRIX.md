@@ -1,7 +1,7 @@
 # Feature matrix
 Copyright © 2026 Alma Tech Labs Inc. · LicenseRef-AlmaTech-Pending
 
-**Alpha.17 evaluation.** The full requested tool list and its phases are in [docs/ROADMAP.md](docs/ROADMAP.md). Core installation and first-admin setup were verified by
+**Alpha.33 evaluation.** Every requested dashboard tool now has an implementation; installed-server acceptance is still required for each. The full requested tool list and its phases are in [docs/ROADMAP.md](docs/ROADMAP.md). Core installation and first-admin setup were verified by
 the operator on Amazon Linux 2023 during alpha.1. The table distinguishes local
 tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 
@@ -32,12 +32,12 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Images | Files | Implemented in File Manager | Image previews and resize/convert to PNG, JPEG or WebP with unused-path writes | Chromium decoded a PNG and saved a resized WebP | Ubuntu 24.04 / AL2023 | File-by-file conversion; 16 megapixel output limit |
 | Directory Privacy | Files | Implemented locally | Nginx HTTPS Basic authentication | Local real static and PHP route checks | Ubuntu 24.04 / AL2023 | Dedicated document root; one login per rule |
 | Disk Usage | Files | Implemented with real account measurements | Tenant-scoped Linux du shown in Files and account statistics | WSGI and browser rendering; VM acceptance pending | Ubuntu 24.04 / AL2023 | Storage and inode enforcement pending |
-| Web Disk | Files | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| FTP Accounts | Files | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| FTP Connections | Files | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Web Disk | Files | Implemented (alpha.33) | Per-account WebDAV service under the account UID behind an Nginx TLS server with Basic auth | Real Unix-socket WebDAV tests; end-to-end through Nginx TLS and auth locally | Ubuntu 24.04 / AL2023 | `enable-webdisk.sh`; advisory locks only; 1 GiB per upload |
+| FTP Accounts | Files | Implemented (alpha.33) | vsftpd virtual users through pam_exec scrypt check, mapped to the account UID and chrooted to a folder | Real vsftpd FTPS login, chroot, ownership and refusal of plaintext/wrong passwords locally | Ubuntu 24.04 / AL2023 | `enable-ftp.sh`; TLS required; open passive ports |
+| FTP Connections | Files | Not implemented | None | Not run | Ubuntu 24.04 target | Session listing and disconnect remain open |
 | Backup | Files | Partial | Private website ZIP and SQL dump | Local ZIP restore | Ubuntu 24.04 / AL2023 | Website archive and SQL are separate; no mail data |
-| Backup Wizard | Files | Partial | Website archive browsing, verification and selective restore | Local ZIP and Chromium workflow tests | Ubuntu 24.04 / AL2023 | Full-account guided recovery remains open |
-| Git Version Control | Files | Partial | Public Git branch staging under tenant UID | URL and branch validation | Ubuntu 24.04 / AL2023 | No private repos, webhooks, build scripts or push |
+| Backup Wizard | Files | Implemented (alpha.33) | Guided back up/restore over website ZIPs and SQL export/import; points to off-site snapshots for mail | Chromium smoke test | Ubuntu 24.04 / AL2023 | Complete-account restore stays administrator-only |
+| Git Version Control | Files | Implemented (alpha.33) | Account deploy key, pinned provider host keys, mirrors, history, atomic folder-swap deploys and three-release rollback under the tenant UID | Real Git deploy/prune/rollback tests | Ubuntu 24.04 / AL2023 | GitHub, GitLab, Bitbucket; no build steps, submodules or LFS |
 | Archive creation | Files | Implemented locally | ZIP single files and folders under tenant UID | Linux and Chromium round trips | Ubuntu 24.04 / AL2023 | 64 MiB and 5,000 entries |
 | ZIP extraction | Files | Implemented locally | ZIP32 preflight, descriptor-based extraction and no-overwrite publication | Linux link, corrupt archive and traversal rejection; Chromium extraction | Ubuntu 24.04 / AL2023 | Single-disk archives; 64 MiB unpacked content |
 | Trash and restore | Files | Implemented locally | Private account storage and unused-path restore | Linux conflict tests and Chromium restore | Ubuntu 24.04 / AL2023 | User-managed retention |
@@ -48,7 +48,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | phpMyAdmin | Databases | Implemented locally | phpMyAdmin 5.2.3, own port, PHP pool and identity; one-time sign-on per account | Real MariaDB login isolation and PHP sign-on tests | Ubuntu 24.04 / AL2023 | Live install pending; see docs/HOSTING.md for known 5.2.3 issues |
 | MySQL Databases | Databases | Implemented locally | Prefixed databases and users, ALL or chosen privileges, rename, check and repair | Real MariaDB local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; MySQL server adapter and remote access remain open |
 | MySQL Database Wizard | Databases | Implemented locally | Three steps: database, user, privileges | Real MariaDB and browser tests | Ubuntu 24.04 / AL2023 | Live VM acceptance pending |
-| Remote MySQL | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Remote MySQL | Databases | Implemented (alpha.33) | Account address allowlist mirrored to `user`@`host` entries, optional nftables allowlist and TLS requirement | Real MariaDB 10.11 sync, rename and removal; nft syntax check | Ubuntu 24.04 / AL2023 | `enable-remote-databases.sh`; MariaDB only; IPv4 networks /16–/32 |
 | PostgreSQL Databases | Databases | Implemented locally | Databases with owner roles, several users per database (samerole) | Real PostgreSQL local create/read/drop and isolation | Ubuntu 24.04 / AL2023 | One login per DB; VM service setup pending |
 | PostgreSQL Database Wizard | Databases | Implemented locally | Three steps: database, user, ALL PRIVILEGES | Real PostgreSQL and browser tests | Ubuntu 24.04 / AL2023 | Live VM acceptance pending |
 | PostgreSQL administration UI | Databases | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
@@ -60,7 +60,7 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Aliases | Domains | Implemented locally | Alias to same-account website | Real Nginx config validation | Ubuntu 24.04 / AL2023 | Protected targets cannot have aliases |
 | Redirects | Domains | Implemented locally | HTTP and HTTPS URL redirect | Real Nginx config validation | Ubuntu 24.04 / AL2023 | VM tests pending |
 | Zone Editor | Domains | Available (alpha.29) | Verified tenants edit existing BIND forward zones; administrators create and remove them | Authorization and real BIND zone validation | Ubuntu 24.04 / AL2023 | No DNSSEC, PTR delegation or secondary automation |
-| Dynamic DNS | Domains | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Dynamic DNS | Domains | Implemented (alpha.33) | Hashed per-hostname tokens, throttled public update URL, A/AAAA through the tenant zone save path | Agent and API tests | Ubuntu 24.04 / AL2023 | Needs a tenant-editable managed zone and a public panel URL |
 | DNS templates | Domains | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Nameserver configuration | Domains | Partial | Configure forward-zone NS records at setup | Real BIND zone validation | Ubuntu 24.04 / AL2023 | External nameserver and registrar setup required |
 | DNSSEC | Domains | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
@@ -72,39 +72,39 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Email Routing | Email | Implemented locally | Per-domain local Postfix virtual delivery or remote delivery through public MX | Unit, tenant-scope and Chromium route-change tests | Ubuntu 24.04 / AL2023 target | External MX delivery acceptance pending |
 | Autoresponders | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Default Address | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Mailing Lists | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Mailing Lists | Email | Implemented (alpha.33) | Virtual-alias expansion; members-only and announcement rules in the policy service | Rendering and policy tests | Ubuntu 24.04 / AL2023 | No self-subscribe, archive or moderation queue |
 | Track Delivery | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Global Email Filters | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Email Filters | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Email Deliverability | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Address Importer | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Address Importer | Email | Implemented (alpha.33) | CSV of up to 50 mailboxes/forwarders validated as one change | Parser and rendering tests | Ubuntu 24.04 / AL2023 | Generated passwords are shown once |
 | Spam Filters | Email | Available (alpha.30) | Inbound-only SpamAssassin marker plus per-account generated Sieve filing | Unit, Sieve delivery, Milter and installed-service acceptance | Ubuntu 24.04 / AL2023 | No rejection, training, tenant thresholds or external-forwarder filing |
-| Encryption | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Encryption | Email | Implemented (alpha.33) | Per-mailbox GnuPG keyring: generate, import public keys, export, delete | Real GnuPG round trip locally | Ubuntu 24.04 / AL2023 | Key management only; no webmail or server-side encryption |
 | Calendars and Contacts | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Webmail | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Mailbox migration | Email | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Postfix, Dovecot and spam integration | Email | Partial | Postfix SMTP, Dovecot SASL/LMTP/IMAP and optional SpamAssassin | Config, generated Sieve and AL2023 service acceptance | Ubuntu 24.04 / AL2023 | Public delivery remains gated by network and DNS setup |
-| Visitors | Metrics | Partial | Recent Nginx request sample | Local Nginx validation | Ubuntu 24.04 / AL2023 | No visitor analytics or long-term aggregates |
+| Visitors | Metrics | Implemented (alpha.33) | Searchable recent requests with referrer, browser and signed-in user | Real log file tests | Ubuntu 24.04 / AL2023 | Two newest log files |
 | Errors | Metrics | Partial | Nginx response statuses and PHP-FPM log tail | Local renderer tests | Ubuntu 24.04 / AL2023 | No centralized log aggregation |
-| Bandwidth | Metrics | Partial | Recent byte counts from managed Nginx log | Local renderer tests | Ubuntu 24.04 / AL2023 | No monthly quota or billing meter |
-| Raw Access Logs | Metrics | Partial | Dashboard sample with no query strings | Real Nginx config validation | Ubuntu 24.04 / AL2023 | No historical log export |
-| Web analytics | Metrics | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Resource Usage | Metrics | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Bandwidth | Metrics | Implemented (alpha.33) | Daily response bytes per site from current and rotated logs | Real log file tests | Ubuntu 24.04 / AL2023 | Measured, not limited; 14 days with `enable-hosting-tools.sh` |
+| Raw Access Logs | Metrics | Implemented (alpha.33) | Download current and rotated access and error logs, pinned to inode and size | Real chunked-download tests | Ubuntu 24.04 / AL2023 | 512 MiB per file |
+| Web analytics | Metrics | Implemented (alpha.33) | Visitor Statistics: daily visitors, page views, top pages, referrers, statuses and browsers | Real log file tests | Ubuntu 24.04 / AL2023 | Log-based; no client-side tracking |
+| Resource Usage | Metrics | Implemented (alpha.33) | Five-minute samples of CPU, memory, processes, disk and inodes for 7 days; enforced limits listed | Sampler unit tests | Ubuntu 24.04 / AL2023 | Monitoring only; account quotas not enforced |
 | CPU Usage | Metrics | Partial | Account process lifetime CPU | Local Linux process parsing | Ubuntu 24.04 / AL2023 | No interval usage graph or resource limits |
 | Memory Usage | Metrics | Partial | Host memory and account process RSS | Local Linux process parsing | Ubuntu 24.04 / AL2023 | RSS can double-count shared pages |
 | Processes | Metrics | Partial | Read-only per-UID process list | Local Linux process parsing | Ubuntu 24.04 / AL2023 | No process signaling UI |
 | Inode Usage | Metrics | Partial | Real account inode count | GNU du adapter | Ubuntu 24.04 / AL2023 | No enforced inode quota |
 | I/O Usage | Metrics | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| SSH Access | Security | Partial | Independent chrooted, public-key SFTP with key revocation and suspension | OpenSSH config and local key tests passed | Ubuntu 24.04 / AL2023 | Live login/upload acceptance pending; shell access remains open |
+| SSH Access | Security | Implemented (alpha.33) | Separate key-only sshd; login shell is a bubblewrap jail only while keys exist; SFTP runs through the jail | Real sshd login, jail view and SFTP locally | Ubuntu 24.04 / AL2023 | `enable-ssh.sh`; needs unprivileged user namespaces |
 | SSL/TLS | Security | Partial | Certbot HTTP-01, custom PEM, redirects and renewal timer | Local Nginx/OpenSSL checks | Ubuntu 24.04 / AL2023 | Public ACME, wildcard and reboot validation pending |
 | SSL/TLS Status | Security | Partial | Live expiry check and dashboard warning status | Local OpenSSL checks | Ubuntu 24.04 / AL2023 | No email alert delivery |
 | Hotlink Protection | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | IP Blocker | Security | Implemented locally | Per-site Nginx denial rules | Local rules tests | Ubuntu 24.04 / AL2023 | EC2 firewall unchanged; proxy awareness remains open |
-| ModSecurity | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| ModSecurity | Security | Implemented (alpha.33) (Ubuntu) | Nginx connector with OWASP CRS; per-site off/detect/on and rule exclusions; audit events | Real Nginx with 921 CRS rules blocked XSS/SQLi locally | Ubuntu 24.04 | No Amazon Linux 2023 package |
 | Two-Factor Authentication | Security | Implemented locally | TOTP and single-use recovery codes | Local replay and revocation tests | Ubuntu 24.04 / AL2023 | Browser enrollment acceptance pending |
-| Leech Protection | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Leech Protection | Security | Implemented (alpha.33) | Distinct successful sign-in addresses per protected folder in two hours; lock and unlock | Unit tests on real log files | Ubuntu 24.04 / AL2023 | Five-minute timer from `enable-hosting-tools.sh` |
 | Firewall | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Malware Scanner | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Malware Scanner | Security | Implemented (alpha.33) | ClamAV as a transient unit under the account UID, read-only and offline; Trash quarantine; weekly opt-in | clamscan flags and output parsing locally | Ubuntu 24.04 / AL2023 | `enable-malware-scanner.sh`; about 1.5 GiB RAM per scan |
 | Security Advisor | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Fail2ban integration | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | File integrity monitoring | Security | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
@@ -122,13 +122,13 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | WordPress Manager | Software | Partial | New site installation | Real PHP and MariaDB initialization | Ubuntu 24.04 / AL2023 | Updates, plugin/theme management and staging remain open |
 | Composer | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Git Deployment | Software | Partial | Public branch staging under tenant UID | URL and ref validation | Ubuntu 24.04 / AL2023 | Domain promotion is manual; no automatic workflows |
-| Terminal | Software | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Create/clone/import repositories | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| GitHub/GitLab/Bitbucket private auth | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| SSH key management | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Branch and history view | Git | Partial | Choose a branch and view its commit in jobs | URL/ref validation | Ubuntu 24.04 / AL2023 | No commit history UI |
-| Fetch/pull/push | Git | Partial | Fetch public branch for staging | URL/ref validation | Ubuntu 24.04 / AL2023 | No push or existing checkout fetch |
-| Release deployment and rollback | Git | Partial | Stage new folder, switch document root manually | Local renderer tests | Ubuntu 24.04 / AL2023 | No automatic rollback workflow |
+| Terminal | Software | Partial (alpha.33) | SSH Access provides a jailed shell; no in-browser terminal | sshd and jail tests | Ubuntu 24.04 / AL2023 | Browser terminal remains open |
+| Create/clone/import repositories | Git | Implemented (alpha.33) | Git Version Control mirrors | Real Git tests | Ubuntu 24.04 / AL2023 | Three providers |
+| GitHub/GitLab/Bitbucket private auth | Git | Implemented (alpha.33) | Account ed25519 deploy key with pinned host keys | Key generation test | Ubuntu 24.04 / AL2023 | Read-only deploy keys |
+| SSH key management | Git | Implemented (alpha.33) | One deploy key per account | Key generation test | Ubuntu 24.04 / AL2023 | Rotation by removal and re-creation |
+| Branch and history view | Git | Implemented (alpha.33) | Branches and last 20 commits per repository | Real Git tests | Ubuntu 24.04 / AL2023 | Shallow history of 100 commits |
+| Fetch/pull/push | Git | Partial (alpha.33) | Fetch and update from remote | Real Git tests | Ubuntu 24.04 / AL2023 | Push is not offered |
+| Release deployment and rollback | Git | Implemented (alpha.33) | Atomic folder swap with three kept releases | Real Git tests | Ubuntu 24.04 / AL2023 | No build steps |
 | Webhook deployments | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Pipeline stages | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Environment secrets | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
@@ -141,7 +141,12 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | API Tokens | Advanced | Implemented locally | Read-only 90-day bearer tokens with revocation | Local auth/scope tests | Ubuntu 24.04 / AL2023 | No configurable scopes or write tokens |
 | Process Manager | Advanced | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Password & Security | Preferences | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | Password change and session invalidation |
-| Change Language | Preferences | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Change Language | Preferences | Implemented (alpha.33) | French and Kiswahili for navigation, dashboard and common controls; saved per login | Chromium smoke test | All | Untranslated text appears in English |
+| Greylisting | Email | Implemented (alpha.33) | Postfix policy service with /24 and /64 triplets, 5-minute delay and client trust after five passes | Policy decision tests | Ubuntu 24.04 / AL2023 | `enable-mail-policy.sh`; fail-open |
+| Challenge-Response Filter | Email | Implemented (alpha.33) | Sieve hold of unknown senders in Held; release and allow from the panel | Sieve compile and Maildir tests | Ubuntu 24.04 / AL2023 | No challenge email is sent (backscatter) |
+| Site Publisher | Domains | Implemented (alpha.33) | Four starter templates published as index.html | Chromium smoke test | All | Existing index moves to Trash after confirmation |
+| Website Builder | Domains | Implemented (alpha.33) | Drag-and-drop blocks, theme, multiple pages, static HTML publishing | Chromium drag-and-drop test | All | Images uploaded through File Manager |
+| Billing | Preferences | Implemented (alpha.33) | Package prices, invoices, recorded payments, tax, automatic monthly invoices | API tests | All | No online payment or automatic suspension |
 | Contact Information | Preferences | Implemented locally | Stored display name and email | Local WSGI schema | Ubuntu 24.04 / AL2023 | Notification integration pending |
 | User Manager | Preferences | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Theme Settings | Preferences | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | Light/dark implementation; browser run blocked |

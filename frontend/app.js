@@ -172,7 +172,11 @@ if(page==='availability'){
         ['Software', 'PHP versions, Node.js and Python apps, application control, PEAR, Perl, CMS installers, public Git staging, PHP settings and PHP jobs', 'Runtime tools depend on server-configured binaries'],
         ['Security', 'TOTP, API tokens, directory passwords and website IP rules', 'Directory passwords require HTTPS and a dedicated document root'],
         ['Backups', 'Manual and scheduled website ZIPs with restore', 'SQL exports are separate'],
-        ['Planned', 'The remaining dashboard tiles marked Planned, including FTP, Web Disk and greylisting', 'See the repository feature matrix and roadmap']
+        ['Metrics', 'Visitors, Errors, Bandwidth, Raw Access Logs, Visitor Statistics and Resource Usage', 'Log rotation and sampling need enable-hosting-tools.sh'],
+        ['Transfer and Git', 'FTP Accounts, Web Disk, SSH Access and Git Version Control', 'Each listener is enabled by the server administrator'],
+        ['Email extras', 'Address Importer, Mailing Lists, Greylisting, Challenge-Response Filter and Encryption', 'Restricted lists and greylisting need the mail policy service'],
+        ['Website security', 'ModSecurity, Leech Protection and Malware Scanner', 'ModSecurity is available on Ubuntu 24.04'],
+        ['Account', 'Change Language (French, Kiswahili) and Billing', 'Payments are recorded by hand']
     ].map(row=>row.map(esc))));
     return;
 }

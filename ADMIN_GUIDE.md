@@ -29,3 +29,21 @@ on the server if they are present.
 The [feature matrix](FEATURE_MATRIX.md) and [release checklist](RELEASE_CHECKLIST.md)
 track account termination, network management, administrator permissions,
 resource enforcement and the remaining deployment tests.
+
+## Optional services for alpha.33 tools
+
+Run only the scripts for the tools you offer. Each is safe to run again.
+
+- `installer/enable-hosting-tools.sh` — rotate site logs, rewrite websites with the
+  extended log format, start the Resource Usage sampler and Leech Protection timer.
+- `installer/enable-ftp.sh enable fullchain.pem privkey.pem [--port 21] [--passive 40000-40100]`
+- `installer/enable-webdisk.sh enable HOSTNAME fullchain.pem privkey.pem [--port 2078]`
+- `installer/enable-remote-databases.sh enable [--firewall] [--require-tls]`
+- `installer/enable-mail-policy.sh enable` — greylisting and restricted mailing lists.
+- `installer/enable-ssh.sh enable [--port 2223] [--public]`
+- `installer/enable-modsecurity.sh enable` — Ubuntu 24.04 only.
+- `installer/enable-malware-scanner.sh` — needs about 1.5 GiB free memory per scan.
+
+Open only the ports you use (FTP control and passive range, Web Disk, SSH Access,
+MariaDB 3306) in the host firewall or cloud security group. Dynamic DNS needs the
+panel to be reachable at a public URL.
