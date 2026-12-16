@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, file_tools, mail, metrics, php_settings, runtimes, sftp_access, site_options, site_security, sites
+from agent import databases, dns, files, file_tools, mail, metrics, php_settings, resource_history, runtimes, sftp_access, site_logs, site_options, site_security, sites
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -962,6 +962,26 @@ def dispatch(operation,args):
         return protect_site(operation, account, data, args)
     if operation.startswith('site_options.'):
         return website_options(operation, account, data, args)
+    if operation.startswith('logs.'):
+        meta = data[account]
+        if operation == 'logs.bandwidth':
+            return site_logs.bandwidth(account, list(meta['domains']))
+        host = domain(args.get('domain'))
+        if host not in meta['domains']:
+            raise ValueError('Domain does not belong to this account.')
+        if operation == 'logs.visitors':
+            return site_logs.visitors(account, host, args.get('query') or '')
+        if operation == 'logs.errors':
+            return site_logs.errors(account, host)
+        if operation == 'logs.statistics':
+            return site_logs.statistics(account, host)
+        if operation == 'logs.files':
+            return site_logs.files_view(account, host)
+        if operation == 'logs.download':
+            return site_logs.download(account, host, args)
+        raise ValueError('Log operation not allowed.')
+    if operation == 'resources.history':
+        return resource_history.history(account, data[account], args.get('hours'))
     if operation == 'metrics.web':
         host = domain(args.get('domain'))
         if host not in data[account]['domains']:

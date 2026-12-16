@@ -197,6 +197,34 @@ def metrics(db, account, env):
     find_domain(db, account, host)
     return c.rpc('metrics.web', name=account['name'], domain=host)
 
+LOG_VIEWS = {'visitors', 'errors', 'statistics', 'files'}
+
+
+def site_logs(db, user, account, method, env, body):
+    """Visitors, Errors, Visitor Statistics, Raw Access Logs and Bandwidth."""
+    if method == 'POST':
+        allowed(body, {'download'})
+        host = c.domain(body.get('domain'))
+        find_domain(db, account, host)
+        return c.rpc('logs.download', name=account['name'], domain=host, file=body.get('file'),
+                     offset=body.get('offset', 0), revision=body.get('revision', ''))
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    view = query.get('view', [''])[0]
+    if view == 'bandwidth':
+        return c.rpc('logs.bandwidth', name=account['name'])
+    if view == 'resources':
+        try:
+            hours = int(query.get('hours', ['24'])[0])
+        except ValueError:
+            raise c.Problem('Choose 6, 24, 72 or 168 hours.') from None
+        return c.rpc('resources.history', name=account['name'], hours=hours)
+    if view not in LOG_VIEWS:
+        raise c.Problem('Choose a supported log view.')
+    host = c.domain(query.get('domain', [''])[0])
+    find_domain(db, account, host)
+    return c.rpc(f'logs.{view}', name=account['name'], domain=host, query=query.get('query', [''])[0])
+
+
 CMS_FIELDS = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
 
 

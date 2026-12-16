@@ -198,11 +198,14 @@ def render(base, php_run, account, host, meta, suspended=False):
     from agent.site_security import render as render_security
     maps, controls = render_security(host, site, identifier) if not suspended and kind == 'site' else ('', '')
     log_format = 'alma_' + identifier
-    access = f' access_log {metrics.log_path(account, host)} {log_format};\n'
+    from agent.site_logs import error_path
+    access = (f' access_log {metrics.log_path(account, host)} {log_format};\n'
+              f' error_log {error_path(account, host)} warn;\n')
     format_line = (f"log_format {log_format} escape=json "
                    "'{\"time\":\"$time_iso8601\",\"method\":\"$request_method\","
                    "\"path\":\"$uri\",\"status\":\"$status\",\"bytes\":\"$body_bytes_sent\","
-                   "\"client\":\"$remote_addr\"}';\n")
+                   "\"client\":\"$remote_addr\",\"referer\":\"$http_referer\","
+                   "\"agent\":\"$http_user_agent\",\"user\":\"$remote_user\"}';\n")
     if site.get('privacy') and not suspended and kind == 'site':
         # No Basic credentials are requested on plaintext HTTP.
         http = f' location / {{ return 301 https://{host}$request_uri; }}\n'

@@ -50,9 +50,9 @@ const catalog=[
         ['Site Publisher','soon-site-publisher',8,'Publish a simple starter page quickly',SOON],['Website Builder','soon-website-builder',6,'Design pages with a drag-and-drop editor',SOON],
         ['Dynamic DNS','soon-dynamic-dns',2,'Keep a hostname pointed at a changing IP address',SOON]]},
     {label:'Metrics',tools:[['Metrics','metrics',4,'Review recent requests and account processes'],
-        ['Visitors','soon-visitors',4,'Browse recent visitors to each website',SOON],['Errors','soon-errors',8,'Read recent website error messages',SOON],
-        ['Bandwidth','soon-bandwidth',4,'See data transferred by each website',SOON],['Raw Access Logs','soon-raw-access',8,'Download website access logs',SOON],
-        ['Visitor Statistics','soon-visitor-statistics',4,'Charts of visits, pages and referrers',SOON],['Resource Usage','soon-resource-usage',13,'CPU, memory and process limits over time',SOON]]},
+        ['Visitors','visitors',4,'Browse recent visitors to each website'],['Errors','errors',8,'Read recent website error messages'],
+        ['Bandwidth','bandwidth',4,'See data transferred by each website'],['Raw Access Logs','raw-access',8,'Download website access logs'],
+        ['Visitor Statistics','visitor-statistics',4,'Charts of visits, pages and referrers'],['Resource Usage','resource-usage',13,'CPU, memory and process usage over time']]},
     {label:'Security',tools:[['SSL/TLS','tls',3,'Issue or install website certificates'],['SSL/TLS Status','ssl-status',3,'Check certificate expiry for each website'],
         ['IP Blocker','ip-blocker',11,'Block website visitors by IP address or network'],['Hotlink Protection','hotlink',11,'Stop other websites embedding your media'],
         ['Two-Factor Authentication','two-factor',3,'Require an authenticator code to sign in'],['API Tokens','tokens',3,'Manage read-only access to hosting data'],
@@ -202,6 +202,9 @@ if(['dns','zone-editor'].includes(page)){await dnsView(epoch,params.get('domain'
 if(page==='offsite-backups'){await offsiteBackupsView(epoch);return;}
 if(page==='backups'){await backupsView(epoch);return;}
 if(page==='metrics'){await metricsView(epoch);return;}
+if(['visitors','errors','visitor-statistics','raw-access'].includes(page)){await siteLogView(epoch,page);return;}
+if(page==='bandwidth'){await bandwidthView(epoch);return;}
+if(page==='resource-usage'){await resourceUsageView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}

@@ -283,6 +283,8 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'logs':
+            return hosting.site_logs(db, user, account, method, env, body)
     raise c.Problem('Endpoint not found.',404)
 
 def application(env, start_response):
@@ -293,7 +295,7 @@ def application(env, start_response):
     try:
         path=env.get('PATH_INFO','/')
         if not path.startswith('/api/'):
-            static={'/':'index.html','/app.js':'app.js','/hosting.js':'hosting.js','/files.js':'files.js','/file_editor.js':'file_editor.js','/style.css':'style.css','/logo.svg':'logo.svg','/contour.svg':'contour.svg','/fonts/fraunces.woff2':'fonts/fraunces.woff2','/fonts/fraunces-italic.woff2':'fonts/fraunces-italic.woff2','/fonts/geist.woff2':'fonts/geist.woff2','/fonts/geist-mono.woff2':'fonts/geist-mono.woff2'}
+            static={'/':'index.html','/app.js':'app.js','/hosting.js':'hosting.js','/tools.js':'tools.js','/files.js':'files.js','/file_editor.js':'file_editor.js','/style.css':'style.css','/logo.svg':'logo.svg','/contour.svg':'contour.svg','/fonts/fraunces.woff2':'fonts/fraunces.woff2','/fonts/fraunces-italic.woff2':'fonts/fraunces-italic.woff2','/fonts/geist.woff2':'fonts/geist.woff2','/fonts/geist-mono.woff2':'fonts/geist-mono.woff2'}
             if path not in static or env['REQUEST_METHOD']!='GET':
                 raise c.Problem('Not found.',404)
             file=c.ROOT/'frontend'/static[path]

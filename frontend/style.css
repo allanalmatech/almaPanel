@@ -459,3 +459,8 @@ td,th{border-color:var(--line)}
 .checklist li { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 10px; }
 .checklist li.done strong { color: var(--ok, #1f7a4d); }
 .checklist li.todo { border-color: var(--blue); }
+/* alpha.33 tools: charts, stat rows, builder and wizard */
+.chart{display:block;width:100%;max-width:760px;height:auto;color:var(--blue);margin:0 0 18px}
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 20px}
+.stat-row>div{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:2px}
+.stat-row strong{font-size:20px}

@@ -23,7 +23,8 @@ def web_requests(account, host):
         return {'requests': 0, 'errors': 0, 'bytes': 0, 'latest': [], 'truncated': False}
     with os.fdopen(fd, 'rb') as logfile:
         info = os.fstat(logfile.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1:
+        from agent.site_logs import trusted_owner
+        if not stat.S_ISREG(info.st_mode) or not trusted_owner(info.st_uid) or info.st_nlink != 1:
             raise ValueError('Managed access log has unexpected ownership or type.')
         start = max(0, info.st_size - MAX_LOG_BYTES)
         logfile.seek(start)
