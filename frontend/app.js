@@ -47,7 +47,7 @@ const catalog=[
         ['Remote Database Access','remote-database',2,'Allow chosen hosts to connect to your databases']]},
     {label:'Domains',tools:[['Domains','domains',2,'Manage websites, aliases and document roots'],['Redirects','redirects',2,'Send a domain to another address'],
         ['WordPress Management','wordpress',15,'Install WordPress on an HTTPS website'],['Zone Editor','zone-editor',2,'Edit DNS records for your domains'],
-        ['Site Publisher','soon-site-publisher',8,'Publish a simple starter page quickly',SOON],['Website Builder','soon-website-builder',6,'Design pages with a drag-and-drop editor',SOON],
+        ['Site Publisher','site-publisher',8,'Publish a simple starter page quickly'],['Website Builder','website-builder',6,'Design pages with a drag-and-drop editor'],
         ['Dynamic DNS','dynamic-dns',2,'Keep a hostname pointed at a changing IP address']]},
     {label:'Metrics',tools:[['Metrics','metrics',4,'Review recent requests and account processes'],
         ['Visitors','visitors',4,'Browse recent visitors to each website'],['Errors','errors',8,'Read recent website error messages'],
@@ -211,6 +211,8 @@ if(page==='git-version-control'){await gitVersionControlView(epoch);return;}
 if(page==='ftp-accounts'){await ftpAccountsView(epoch);return;}
 if(page==='web-disk'){await webDiskView(epoch);return;}
 if(page==='dynamic-dns'){await dynamicDnsView(epoch);return;}
+if(page==='site-publisher'){await sitePublisherView(epoch);return;}
+if(page==='website-builder'){await websiteBuilderView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}
