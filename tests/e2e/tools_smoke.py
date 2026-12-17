@@ -55,6 +55,8 @@ def fake_rpc(operation, **args):
         'leech.list': {'domain': 'shop.example.com', 'rules': [{'path': '/members', 'username': 'member', 'limit': 3, 'locked': None}]},
         'modsec.get': {'domain': 'shop.example.com', 'available': True, 'settings': {'mode': 'detect', 'disabled_rules': []},
                        'events': [{'time': 'now', 'client': '198.51.100.7', 'request': 'GET /?id=1', 'status': 403, 'messages': [{'rule': '942100', 'message': 'SQL Injection'}]}]},
+        'process.list': {'processes': [{'pid': 4242, 'name': 'php-fpm', 'command': 'php-fpm: pool dax', 'cpu_lifetime_percent': 0.4, 'rss': 30_000_000}],
+                         'process_count': 1, 'process_rss': 30_000_000},
         'malware.status': {'available': True, 'status': 'finished', 'started': NOW, 'weekly': False, 'findings': [{'path': 'x/eicar.php', 'signature': 'Eicar-Signature'}]},
     }
     if operation == 'files':
@@ -69,7 +71,7 @@ def fake_rpc(operation, **args):
 PAGES = ['visitors', 'errors', 'visitor-statistics', 'raw-access', 'bandwidth', 'resource-usage', 'backup-wizard', 'remote-database',
          'git-version-control', 'ftp-accounts', 'web-disk', 'dynamic-dns', 'site-publisher', 'website-builder', 'address-importer',
          'mailing-lists', 'greylisting', 'challenge-response', 'encryption', 'ssh-access', 'leech-protection', 'modsecurity',
-         'malware-scanner', 'language', 'billing']
+         'malware-scanner', 'language', 'billing', 'processes', 'cron', 'branding', 'packages', 'accounts']
 
 
 class Quiet(WSGIRequestHandler):

@@ -32,10 +32,18 @@ def tick():
             db.execute('UPDATE accounts SET state=? WHERE id=?',('active' if state=='succeeded' else 'failed',row['account_id']))
             if state=='succeeded':
                 db.execute('UPDATE users SET enabled=1 WHERE id=(SELECT user_id FROM accounts WHERE id=?)',(row['account_id'],))
+                try:
+                    from backend.hosting import apply_quota
+                    apply_quota(db, row['account_id'], only_limited=True)
+                except Exception:
+                    logging.exception('Applying the package quota failed')
         elif row['operation']=='account.state' and state=='succeeded':
             db.execute('UPDATE accounts SET state=? WHERE id=?',(payload['state'],row['account_id']))
             db.execute('UPDATE users SET enabled=? WHERE id=(SELECT user_id FROM accounts WHERE id=?)',(payload['state']=='active',row['account_id']))
             db.execute('DELETE FROM sessions WHERE user_id=(SELECT user_id FROM accounts WHERE id=?)',(row['account_id'],))
+        elif row['operation'] == 'account.terminate' and state == 'succeeded':
+            from backend.hosting import finish_termination
+            finish_termination(db, row['account_id'], result)
         elif row['operation']=='domain.create':
             db.execute('UPDATE domains SET state=? WHERE name=?',('active' if state=='succeeded' else 'failed',payload['domain']))
         elif row['operation'] == 'domain.remove' and state == 'succeeded':

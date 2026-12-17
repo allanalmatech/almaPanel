@@ -92,8 +92,8 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Resource Usage | Metrics | Implemented (alpha.33) | Five-minute samples of CPU, memory, processes, disk and inodes for 7 days; enforced limits listed | Sampler unit tests | Ubuntu 24.04 / AL2023 | Monitoring only; account quotas not enforced |
 | CPU Usage | Metrics | Partial | Account process lifetime CPU | Local Linux process parsing | Ubuntu 24.04 / AL2023 | No interval usage graph or resource limits |
 | Memory Usage | Metrics | Partial | Host memory and account process RSS | Local Linux process parsing | Ubuntu 24.04 / AL2023 | RSS can double-count shared pages |
-| Processes | Metrics | Partial | Read-only per-UID process list | Local Linux process parsing | Ubuntu 24.04 / AL2023 | No process signaling UI |
-| Inode Usage | Metrics | Partial | Real account inode count | GNU du adapter | Ubuntu 24.04 / AL2023 | No enforced inode quota |
+| Processes | Metrics | Implemented (alpha.34) | Per-UID process list with stop/kill in Process Manager | Real-process unit test | Ubuntu 24.04 / AL2023 | Installed acceptance pending |
+| Inode Usage | Metrics | Implemented (alpha.34) | Real account inode count; package inode quota | GNU du adapter, quota unit tests | Ubuntu 24.04 / AL2023 | Enforcement needs enable-quotas.sh |
 | I/O Usage | Metrics | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | SSH Access | Security | Implemented (alpha.33) | Separate key-only sshd; login shell is a bubblewrap jail only while keys exist; SFTP runs through the jail | Real sshd login, jail view and SFTP locally | Ubuntu 24.04 / AL2023 | `enable-ssh.sh`; needs unprivileged user namespaces |
 | SSL/TLS | Security | Partial | Certbot HTTP-01, custom PEM, redirects and renewal timer | Local Nginx/OpenSSL checks | Ubuntu 24.04 / AL2023 | Public ACME, wildcard and reboot validation pending |
@@ -132,14 +132,14 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Webhook deployments | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Pipeline stages | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Environment secrets | Git | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Cron Jobs | Advanced | Partial | Schedule existing PHP scripts with time/resource limits | Scheduler tests | Ubuntu 24.04 / AL2023 | No arbitrary shell commands or cron expressions |
+| Cron Jobs | Advanced | Implemented (alpha.34) | Five-field schedules in the account time zone; commands or PHP scripts in a limited transient unit as the account | Parser, API, queue and unit-argument tests | Ubuntu 24.04 / AL2023 | Installed systemd acceptance pending |
 | DNS Track | Advanced | Implemented | Fixed DNS lookups via dig | Local input and API verification | Ubuntu 24.04 / AL2023 | Resolver visibility only |
 | Indexes | Advanced | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Error Pages | Advanced | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Apache Handlers | Advanced | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | MIME Types | Advanced | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | API Tokens | Advanced | Implemented locally | Read-only 90-day bearer tokens with revocation | Local auth/scope tests | Ubuntu 24.04 / AL2023 | No configurable scopes or write tokens |
-| Process Manager | Advanced | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Process Manager | Advanced | Implemented (alpha.34) | Stop or kill account processes via pidfd with owner re-check | Real-process unit test, browser smoke | Ubuntu 24.04 / AL2023 | Installed acceptance pending |
 | Password & Security | Preferences | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | Password change and session invalidation |
 | Change Language | Preferences | Implemented (alpha.33) | French and Kiswahili for navigation, dashboard and common controls; saved per login | Chromium smoke test | All | Untranslated text appears in English |
 | Greylisting | Email | Implemented (alpha.33) | Postfix policy service with /24 and /64 triplets, 5-minute delay and client trust after five passes | Policy decision tests | Ubuntu 24.04 / AL2023 | `enable-mail-policy.sh`; fail-open |
@@ -153,14 +153,14 @@ tests from acceptance on an installed Ubuntu or Amazon Linux VM.
 | Account Settings | Preferences | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Create hosting accounts | Administration | Adapter implemented / partial | Real adapter; not live validated | VM acceptance pending | Ubuntu 24.04 target | Linux identity + PHP pool; pending VM acceptance |
 | Suspend/unsuspend accounts | Administration | Adapter implemented / partial | Real adapter; not live validated | VM acceptance pending | Ubuntu 24.04 target | HTTP + panel state; does not kill existing processes |
-| Terminate accounts | Administration | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Terminate accounts | Administration | Implemented (alpha.34) | Suspended accounts only; services closed, data archived, user removed; archive deletion frees the name | Agent order and archive tests, API tests | Ubuntu 24.04 / AL2023 | Installed acceptance pending |
 | Hosting packages | Administration | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | Domain count only |
 | Reseller accounts | Administration | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | Owned accounts and account count only |
-| Reseller branding | Administration | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Reseller branding | Administration | Implemented (alpha.34) | Server and reseller panel name, colour, PNG/JPEG/WebP logo, support contact | API scope and logo tests, browser smoke | Ubuntu 24.04 / AL2023 | No custom panel hostname per reseller |
 | Service management | Administration | Adapter implemented / partial | Real adapter; not live validated | VM acceptance pending | Ubuntu 24.04 target | Nginx/PHP restart allowlist only |
 | Server networking | Administration | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
 | Server-wide settings | Administration | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
-| Account quotas | Administration | Not implemented | None | Not run | Ubuntu 24.04 target | Outstanding requested scope |
+| Account quotas | Administration | Implemented (alpha.34) | Package disk and inode limits via setquota | Quota and package API tests | Ubuntu 24.04 / AL2023 | Kernel enforcement proven only after enable-quotas.sh on the server; XFS root needs a reboot |
 | Audit logs | Administration | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | Local SQLite recent events; no immutable external sink |
 | Job history | Administration | Implemented locally / partial | Not applicable or control-plane only | Core tests where applicable; see TESTING | Ubuntu 24.04 target | State machine; root adapter tests pending |
 | Updates | Administration | Partial | Signed code updater with rollback | Local version and archive checks | Ubuntu 24.04 / AL2023 | No signed release assets or live EC2 rollback verification |

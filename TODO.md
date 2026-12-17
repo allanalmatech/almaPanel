@@ -618,3 +618,13 @@ The full list, phases and requirements are in docs/ROADMAP.md.
 - [ ] Run a real ClamAV scan with downloaded signatures and check memory on the VM.
 - [ ] Review Kiswahili and French wording with native speakers; extend coverage.
 - [ ] FTP Connections, in-browser terminal, Git push and webhooks remain open.
+
+## alpha.34 — administrator essentials
+- [x] Terminate accounts with archive, and archive deletion.
+- [x] Package disk and inode quotas; editable packages.
+- [x] Process Manager with pidfd signalling.
+- [x] Cron Jobs with five-field schedules and shell commands.
+- [x] Server and reseller branding.
+- [ ] Run `installer/enable-quotas.sh` on the Amazon Linux server and prove a write past the hard limit fails (this build kernel lacked quota support).
+- [ ] Terminate a test account on the server and check the archive, freed DNS zone and mail folder.
+- [ ] Run a cron command job on the server and check output, timeout and overlap skip.

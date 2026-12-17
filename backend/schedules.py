@@ -52,6 +52,8 @@ def queue_due(now):
                        (now + schedule['interval_hours'] * 3600, schedule['account_id']))
             c.audit(db, schedule['user_id'], 'backup.scheduled.queued', schedule['account_id'], 'worker')
         queue_php(db, now)
+        from backend import cron
+        cron.queue(db, now)
     return len(schedules)
 
 

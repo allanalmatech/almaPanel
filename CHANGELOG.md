@@ -1,4 +1,23 @@
 # Changelog
+## 0.1.0-alpha.34 — administrator essentials
+
+- Terminate accounts: a suspended account can be terminated after typing its
+  name. Access closes first (SSH, SFTP, FTP, remote database hosts, apps, Web
+  Disk), then databases are dumped, DNS zones and mail are moved and the home
+  folder is archived under /srv/almapanel/terminated before the Linux user is
+  removed. Deleting the archive later frees the account name.
+- Disk and inode quotas per package, enforced with Linux user quotas once
+  `installer/enable-quotas.sh` has run. Packages can now be edited, and new
+  limits apply to existing accounts.
+- Process Manager: account processes can be stopped or killed. The agent opens
+  a pidfd and checks the owner again before signalling.
+- Cron Jobs take any five-field schedule or @hourly/@daily/@weekly/@monthly in
+  the account's time zone, run shell commands or PHP scripts as the account in a
+  limited transient unit, keep the last output and refuse schedules that run
+  more often than every five minutes.
+- Branding: the administrator sets a server-wide panel name, colour, logo and
+  support contact; each reseller can set their own, which their customers see.
+
 ## 0.1.0-alpha.33 — remaining dashboard tools
 
 Every tool that showed a Planned badge now has an implementation. Optional host

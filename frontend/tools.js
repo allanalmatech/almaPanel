@@ -848,3 +848,164 @@ async function billingView(epoch) {
         instructions: fields.instructions, currency: fields.currency.toUpperCase(), due_days: Number(fields.due_days), tax_label: fields.tax_label,
         tax_percent: fields.tax_percent, auto_invoice: !!fields.auto_invoice}})).message));
 }
+
+// ---- Administration: packages with disk and inode limits ---------------------------
+
+async function packagesView(epoch) {
+    const data = await api('/packages');
+    if (epoch !== routeEpoch) return;
+    const limit = value => value ? Number(value).toLocaleString() : 'Unlimited';
+    view('Hosting packages', 'Domain, disk and inode limits for hosting accounts.',
+        `<section class="panel">${table(['Name', 'Domains', 'Disk (MiB)', 'Inodes', ''], data.map((item, index) => [esc(item.name), esc(item.max_domains),
+            esc(limit(item.disk_mib)), esc(limit(item.inode_limit)), `<button class="subtle" data-package-edit="${index}">Edit</button>`]))}
+         <h2 id="package-heading">Create package</h2><form id="package-form"><input type="hidden" name="id">
+         <div class="compact">${field('name', 'Package name', 'text', 'maxlength="64"')}${field('max_domains', 'Maximum domains', 'number', 'min="1" max="100" value="3"')}
+         ${field('disk_mib', 'Disk limit in MiB (0 = unlimited)', 'number', 'min="0" value="0"')}${field('inode_limit', 'File and folder limit (0 = unlimited)', 'number', 'min="0" value="0"')}</div>
+         <button type="submit">Save package</button></form>
+         <p class="note">Changing a package applies its limits to every account on it. Disk and inode limits are enforced once the server administrator runs installer/enable-quotas.sh.</p></section>`);
+    const element = $('#package-form');
+    form('#package-form', async fields => {
+        const body = {name: fields.name, max_domains: Number(fields.max_domains), disk_mib: Number(fields.disk_mib), inode_limit: Number(fields.inode_limit)};
+        if (fields.id) body.id = Number(fields.id);
+        notice((await api('/packages', body)).message);
+        await route();
+    });
+    actionHandler($('#main'), '[data-package-edit]', async button => {
+        const item = data[Number(button.dataset.packageEdit)];
+        for (const key of ['id', 'name', 'max_domains', 'disk_mib', 'inode_limit']) element.elements[key].value = item[key] ?? 0;
+        $('#package-heading').textContent = 'Edit ' + item.name;
+        element.scrollIntoView();
+    });
+}
+
+// ---- Branding ------------------------------------------------------------------------
+
+async function applyBranding() {
+    const data = await api('/branding');
+    const brand = data.active;
+    if (!brand) return;
+    document.title = brand.panel_name;
+    document.querySelectorAll('.brand-text').forEach(element => { element.textContent = brand.panel_name; });
+    document.querySelector('.brand')?.setAttribute('aria-label', brand.panel_name + ' dashboard');
+    if (brand.logo_url) document.querySelectorAll('.brand img, .auth-mark img').forEach(image => { image.src = brand.logo_url; });
+    // CSSOM custom properties are allowed by the panel CSP; inline style attributes are not.
+    document.documentElement.style.setProperty('--blue', brand.color);
+    const bottom = document.querySelector('.sidebar-bottom');
+    if (bottom && (brand.support_email || brand.support_url)) {
+        bottom.innerHTML = `${esc(brand.panel_name)}<br><small>${brand.support_email ? `<a href="mailto:${esc(brand.support_email)}">${esc(brand.support_email)}</a>` : ''}` +
+            `${brand.support_email && brand.support_url ? '<br>' : ''}${brand.support_url ? `<a href="${esc(brand.support_url)}" rel="noopener" target="_blank">Support</a>` : ''}</small>`;
+    }
+}
+
+async function brandingView(epoch) {
+    const data = await api('/branding');
+    if (epoch !== routeEpoch) return;
+    const mine = data.mine || {panel_name: '', color: '#2442d6', support_email: '', support_url: '', logo_url: null};
+    const audience = me.role === 'admin' ? 'everyone on this server except customers of resellers with their own branding' : 'you and the customers of the accounts you own';
+    view('Branding', `Set the panel name, logo, colour and support contact shown to ${audience}.`,
+        `<section class="panel"><form id="brand-form"><div class="compact">${field('panel_name', 'Panel name', 'text', `maxlength="40" value="${esc(mine.panel_name)}"`)}
+         <label>Accent colour<input type="color" name="color" value="${esc(mine.color)}"></label>
+         ${field('support_email', 'Support email', 'email', `value="${esc(mine.support_email)}"`).replace(' required', '')}
+         ${field('support_url', 'Support link', 'url', `value="${esc(mine.support_url)}" placeholder="https://"`).replace(' required', '')}</div>
+         <label>Logo (PNG, JPEG or WebP, up to 100 KB, square works best)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+         ${mine.logo_url ? `<p><img class="brand-preview" src="${esc(mine.logo_url)}" alt="Current logo"> <label><input type="checkbox" name="remove_logo"> Remove logo</label></p>` : ''}
+         <div class="actions"><button type="submit">Save branding</button>${data.mine ? '<button type="button" id="brand-reset" class="subtle">Use the built-in look</button>' : ''}</div></form>
+         <p class="note">Copyright notices for almaPanel stay in Support &amp; About.</p></section>`);
+    form('#brand-form', async (fields, element) => {
+        const body = {panel_name: fields.panel_name, color: fields.color, support_email: fields.support_email, support_url: fields.support_url,
+            remove_logo: !!fields.remove_logo};
+        const file = element.elements.logo.files[0];
+        if (file) {
+            if (file.size > 102400) throw Error('Use a logo of up to 100 KB.');
+            body.logo = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+        }
+        notice((await api('/branding', body)).message);
+        await applyBranding();
+        await route();
+    });
+    if ($('#brand-reset')) actionHandler($('#main'), '#brand-reset', async () => {
+        if (!await confirmed('Remove your branding?')) return;
+        notice((await api('/branding', {action: 'reset'})).message);
+        location.reload();
+    });
+}
+
+// ---- Process Manager -----------------------------------------------------------------
+
+async function processManagerView(epoch) {
+    const base = boundAccount();
+    const data = await api(base + 'processes');
+    if (!activeView(epoch, base)) return;
+    view('Process Manager', 'Processes running as this hosting account: websites, apps, cron jobs and shell sessions.',
+        `<section class="panel"><div class="toolbar"><button id="proc-refresh" class="subtle">Refresh</button>
+         <button id="proc-term">Stop selected</button><button id="proc-kill" class="danger">Force stop selected</button>
+         <span class="muted">${esc(data.process_count)} processes · ${esc(sizeText(data.process_rss))} memory</span></div>` +
+        table(['', 'PID', 'Command', 'CPU (lifetime)', 'Memory'], data.processes.map(item => [
+            `<input type="checkbox" data-pid="${esc(item.pid)}" aria-label="Select process ${esc(item.pid)}">`, esc(item.pid),
+            `<code>${esc(item.command || item.name)}</code>`, esc(item.cpu_lifetime_percent + '%'), esc(sizeText(item.rss))])) +
+        '<p class="note">Stop asks a process to exit; Force stop ends it immediately. PHP workers and apps are restarted by the server when needed.</p></section>');
+    const selected = () => [...document.querySelectorAll('[data-pid]:checked')].map(box => Number(box.dataset.pid));
+    const send = async signal => {
+        const pids = selected();
+        if (!pids.length) throw Error('Select at least one process.');
+        if (signal === 'kill' && !await confirmed(`Force stop ${pids.length} processes? Unsaved work in them is lost.`)) return;
+        notice((await api(base + 'processes', {action: 'signal', signal, pids})).message);
+        setTimeout(() => { if (activeView(epoch, base)) route(); }, 600);
+    };
+    actionHandler($('#main'), '#proc-refresh', route);
+    actionHandler($('#main'), '#proc-term', () => send('term'));
+    actionHandler($('#main'), '#proc-kill', () => send('kill'));
+}
+
+// ---- Cron Jobs with cron schedules ---------------------------------------------------
+
+async function cronJobsView(epoch) {
+    const base = boundAccount();
+    const [jobs, legacy] = await Promise.all([api(base + 'cron-jobs'), api(base + 'cron')]);
+    if (!activeView(epoch, base)) return;
+    const zoneGuess = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const presets = [['*/15 * * * *', 'Every 15 minutes'], ['0 * * * *', 'Hourly'], ['0 2 * * *', 'Daily at 02:00'], ['0 3 * * 1', 'Mondays at 03:00'], ['0 4 1 * *', 'Monthly on the 1st']];
+    view('Cron Jobs', 'Run PHP scripts or shell commands on a cron schedule, as your hosting account.',
+        `<section class="panel">${table(['Job', 'Schedule', 'Next run', 'Last run', ''], jobs.map((job, index) => [
+            `${job.kind === 'php' ? 'PHP' : 'Command'}: <code>${esc(job.target)}</code>`, `<code>${esc(job.expression)}</code><br><small>${esc(job.timezone)} · ${esc(job.timeout)} s limit</small>`,
+            job.enabled ? esc(new Date(job.next_run * 1000).toLocaleString()) : '<span class="badge">Paused</span>', esc(job.last_run ? new Date(job.last_run * 1000).toLocaleString() : 'Never'),
+            `<button class="subtle" data-cron-run="${index}">Run now</button> <button class="subtle" data-cron-output="${index}">Output</button> <button class="subtle" data-cron-toggle="${index}">${job.enabled ? 'Pause' : 'Resume'}</button> <button class="subtle" data-cron-delete="${index}">Delete</button>`]))}
+         <div id="cron-output"></div>
+         <h2>Add cron job</h2><form id="cron-new"><label>Type<select name="kind"><option value="command">Shell command</option><option value="php">PHP script in public_html</option></select></label>
+         ${field('target', 'Command or script path', 'text', 'maxlength="1000" placeholder="php artisan schedule:run   or   tasks/report.php"')}
+         <div class="compact"><label>Common schedules<select id="cron-preset"><option value="">Custom</option>${presets.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label>
+         ${field('expression', 'Schedule (minute hour day month weekday)', 'text', 'maxlength="100" value="0 2 * * *"')}
+         ${field('timezone', 'Time zone', 'text', `maxlength="64" value="${esc(zoneGuess)}"`)}${field('timeout', 'Time limit (seconds)', 'number', 'min="30" max="3600" value="300"')}</div>
+         <button type="submit">Add job</button></form>
+         <p class="note">Commands start in public_html with up to 512 MiB of memory, and stop when they reach the time limit. A run is skipped while the previous one is still going. Jobs may run at most every five minutes.</p></section>` +
+        (legacy.length ? `<section class="panel"><h2>Older interval schedules</h2>${table(['Script', 'Interval', 'Next due', ''], legacy.map((job, index) => [esc(job.path), esc(job.interval_minutes + ' min'),
+            esc(new Date(job.next_run * 1000).toLocaleString()), `<button class="subtle" data-legacy-remove="${index}">Remove</button>`]))}</section>` : ''));
+    const element = $('#cron-new');
+    $('#cron-preset').onchange = event => { if (event.target.value) element.elements.expression.value = event.target.value; };
+    form('#cron-new', async fields => {
+        notice((await api(base + 'cron-jobs', {action: 'save', kind: fields.kind, target: fields.target.trim(), expression: fields.expression,
+            timezone: fields.timezone.trim(), timeout: Number(fields.timeout)})).message);
+        if (activeView(epoch, base)) await route();
+    });
+    const act = (selector, action, confirmText) => actionHandler($('#main'), selector, async button => {
+        const job = jobs[Number(button.dataset[Object.keys(button.dataset)[0]])];
+        if (confirmText && !await confirmed(confirmText(job))) return;
+        const result = await api(base + 'cron-jobs', {action, id: job.id});
+        if (action === 'output') {
+            $('#cron-output').innerHTML = `<h2>Last output</h2><p class="muted">${result.running ? 'Running now. ' : ''}${result.modified ? 'Written ' + esc(new Date(result.modified * 1000).toLocaleString()) : 'No output yet.'}${result.truncated ? ' Showing the last 64 KiB.' : ''}</p><pre class="hosting-log">${esc(result.output)}</pre>`;
+            return;
+        }
+        notice(result.message);
+        if (activeView(epoch, base)) await route();
+    });
+    act('[data-cron-run]', 'run');
+    act('[data-cron-output]', 'output');
+    act('[data-cron-toggle]', 'toggle');
+    act('[data-cron-delete]', 'delete', job => `Delete the cron job ${job.target}?`);
+    actionHandler($('#main'), '[data-legacy-remove]', async button => {
+        const item = legacy[Number(button.dataset.legacyRemove)];
+        if (!await confirmed(`Remove the schedule for ${item.path}?`)) return;
+        notice((await api(base + 'cron', {action: 'delete', id: item.id})).message);
+        if (activeView(epoch, base)) await route();
+    });
+}

@@ -360,3 +360,20 @@ they apply; if the test fails, the previous settings stay in place.
   blocking.
 - **Optimize Website** (Software): compress HTML, CSS, JavaScript, JSON, XML, SVG
   and fonts. Images, video and archives are sent unchanged.
+
+## Administrator essentials (alpha.34)
+
+- **Terminate accounts:** suspend the account first, then choose Terminate and
+  type its name. The archive (home folder, database dumps, DNS zones, mail and a
+  manifest) is kept in `/srv/almapanel/terminated/` with mode 0700. Delete
+  archive removes it and frees the account name.
+- **Quotas:** set disk (MiB) and inode limits on a package; 0 means unlimited.
+  Run `sudo /opt/almapanel/installer/enable-quotas.sh` once. On ext4 it turns
+  quotas on without a reboot. On an XFS root filesystem (Amazon Linux default)
+  it adds `rootflags=uquota`, asks for one reboot, and must be run again after
+  it. `enable-quotas.sh status` reports the state.
+- **Cron Jobs:** five-field schedules or macros in the account time zone; each
+  run is a transient systemd unit as the account with a time limit, 512 MB
+  memory and 64 tasks, and a run is skipped while the previous one is active.
+- **Branding:** Hosting Management → Branding. Logos must be PNG, JPEG or WebP
+  up to 100 KB.

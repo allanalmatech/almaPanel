@@ -15,9 +15,12 @@ import stat
 import struct
 import subprocess
 import tempfile
+import time
+import re
+import shutil
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, file_tools, ftp, leech, mail, malware, modsecurity, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, ssh_access, site_logs, site_options, site_security, sites, webdisk
+from agent import cron_exec, databases, dns, files, file_tools, ftp, leech, mail, mail_rules, malware, modsecurity, metrics, php_settings, process_manager, quotas, remote_db, resource_history, runtimes, sftp_access, ssh_access, site_logs, site_options, site_security, sites, webdisk
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -211,6 +214,149 @@ def account_create(account, *, retry=False):
         return {'message':'Linux account and PHP-FPM pool provisioned.'}
     except Exception:
         data[account]['state']='failed';save(data);raise
+
+
+TERMINATED = Path(os.environ.get('ALMA_TERMINATED', '/srv/almapanel/terminated'))
+
+
+def account_terminate(account, data, args):
+    """Remove a suspended account from every service, keeping an archive for recovery.
+
+    Each step tolerates having run before, so a failed termination can be retried.
+    The archive holds the home folder, mail, database dumps and DNS zones.
+    """
+    meta = data[account]
+    if meta['state'] != 'suspended':
+        raise ValueError('Suspend the account before terminating it.')
+    if args.get('confirm') != account:
+        raise ValueError('Type the account name to confirm termination.')
+    username = 'ap_' + account
+    TERMINATED.mkdir(mode=0o700, parents=True, exist_ok=True)
+    archive = TERMINATED / meta.get('terminating', f"{account}-{time.strftime('%Y%m%d%H%M%S', time.gmtime())}")
+    archive.mkdir(mode=0o700, exist_ok=True)
+    meta['terminating'] = archive.name
+    save(data)
+    manifest = {'account': account, 'started': int(time.time()), 'domains': list(meta.get('domains', [])),
+                'databases': [], 'zones': sorted(meta.get('zones', {})), 'mail': bool(meta.get('mail'))}
+    # 1. Stop and remove services that run as the account.
+    sync_apps(account, meta, False)
+    for app in list(meta.get('apps', {})):
+        unit_config(runtimes.SYSTEMD / runtimes.app_unit_name(account, app), None)
+    if meta.get('webdisk') or (webdisk.SYSTEMD / webdisk.unit_name(account)).exists():
+        try:
+            run(['/usr/bin/systemctl', 'disable', '--now', webdisk.unit_name(account)], timeout=30)
+        except subprocess.SubprocessError:
+            pass
+        location = webdisk.NGINX_DIR / f'{account}.conf'
+        if location.exists():
+            configs({location: None}, 'nginx', ['/usr/sbin/nginx', '-t'])
+        unit_config(webdisk.SYSTEMD / webdisk.unit_name(account), None)
+        (webdisk.AUTH_DIR / account).unlink(missing_ok=True)
+    # 2. Remove every way in.
+    meta['ssh_keys'], meta['sftp_keys'] = [], []
+    ssh_access.sync(account, meta, atomic, run)
+    sftp_access.sync(account, meta, atomic)
+    if meta.pop('ftp_accounts', None) and ftp.profile():
+        ftp.apply(data, atomic)
+    if meta.get('remote_db_hosts'):
+        meta['remote_db_hosts'] = []
+        remote_db.sync(account, meta, run)
+        remote_db.apply_firewall(data, run, atomic, remote_db.profile())
+    # 3. Databases: dump into the archive, then drop.
+    for slug, item in sorted(meta.get('databases', {}).items()):
+        engine = item['engine']
+        bare = databases.db_name(account, slug, item)
+        target = archive / f"{bare}.{'sql' if engine == 'mariadb' else 'pgdump'}"
+        if not target.exists():
+            command = (['/usr/bin/mariadb-dump', '--no-defaults', '--user=root', '--protocol=socket',
+                        '--single-transaction', '--routines', '--triggers', '--databases', bare] if engine == 'mariadb' else
+                       ['/usr/sbin/runuser', '-u', 'postgres', '--', '/usr/bin/pg_dump', '-Fc', bare])
+            with open(target.with_suffix('.partial'), 'wb') as stream:
+                subprocess.run(command, stdout=stream, stderr=subprocess.PIPE, check=True, timeout=1800)
+            target.with_suffix('.partial').rename(target)
+        manifest['databases'].append({'name': bare, 'engine': engine, 'dump': target.name})
+        databases.drop(engine, bare, run, owner_role='name' in item)
+        del meta['databases'][slug]
+        save(data)
+    for user, entry in sorted(meta.get('database_users', {}).items()):
+        databases.drop_user(entry['engine'], user, run)
+        del meta['database_users'][user]
+        save(data)
+    # 4. DNS zones.
+    settings = dns.profile()
+    if meta.get('zones') and settings:
+        (archive / 'zones.json').write_text(json.dumps(meta['zones'], indent=1))
+        include = settings['directory'] / 'almapanel-zones.conf'
+        removed = {settings['directory'] / f'alma-{host}.zone': None for host in meta['zones']}
+        meta['zones'] = {}
+        checker = next(path for path in ('/usr/bin/named-checkconf', '/usr/sbin/named-checkconf') if Path(path).is_file())
+        configs({**removed, include: dns.inventory(settings, data)}, settings['service'], [checker, '-z'])
+        save(data)
+    # 5. Mail: archive the mail store, then rewrite the maps without this account.
+    if meta.get('mail'):
+        (archive / 'mail.json').write_text(json.dumps(meta['mail'], indent=1))
+        store = mail_rules.VMAIL / account
+        if store.is_dir() and not store.is_symlink():
+            os.rename(store, archive / 'mail')
+        meta.pop('mail')
+        mail_settings = mail.profile()
+        if mail_settings:
+            mail.apply(data, mail_settings, run, atomic, save)
+    # 6. Websites and PHP pools.
+    configs({path: None for path in site_configs(account, meta)}, 'nginx', ['/usr/sbin/nginx', '-t'])
+    capabilities = runtime_capabilities()
+    versions = account_php_versions(meta, capabilities)
+    pools = {runtimes.php_pool_path(account, version, capabilities): None for version in versions}
+    php_configs(pools, versions, capabilities)
+    # 7. Processes, Linux user and files.
+    try:
+        run(['/usr/bin/pkill', '-KILL', '-u', username], timeout=15)
+    except subprocess.CalledProcessError:
+        pass
+    try:
+        pwd.getpwnam(username)
+    except KeyError:
+        pass
+    else:
+        run(['/usr/sbin/userdel', username], timeout=30)
+    try:
+        grp.getgrnam(username)
+        run(['/usr/sbin/groupdel', username], timeout=30)
+    except KeyError:
+        pass
+    home = BASE / account
+    if home.is_dir() and not home.is_symlink():
+        os.rename(home, archive / 'home')
+    manifest['finished'] = int(time.time())
+    (archive / 'manifest.json').write_text(json.dumps(manifest, indent=1))
+    del data[account]
+    save(data)
+    return {'message': 'Account terminated. An archive is kept until it is purged.', 'archive': archive.name}
+
+
+def archive_purge(args):
+    """Delete one termination archive permanently."""
+    entry = args.get('archive')
+    if not isinstance(entry, str) or not re.fullmatch(r'[a-z][a-z0-9]{2,15}-[0-9]{14}', entry):
+        raise ValueError('Choose a termination archive.')
+    path = TERMINATED / entry
+    if not path.is_dir() or path.is_symlink():
+        return {'message': 'The archive was already removed.'}
+    shutil.rmtree(path)
+    return {'message': 'Archive deleted permanently.'}
+
+
+def quota_bytes(meta):
+    value = meta.get('quota', {}).get('disk_mib')
+    return value * 1048576 if value else None
+
+
+def quota_note(meta):
+    if not meta.get('quota', {}).get('disk_mib') and not meta.get('quota', {}).get('inodes'):
+        return 'This package has no disk or inode limit.'
+    if quotas.profile():
+        return 'Disk and inode limits are enforced by the filesystem.'
+    return 'Disk and inode limits are recorded but not yet enforced on this server.'
 
 
 def account_files_writable():
@@ -910,11 +1056,26 @@ def dispatch(operation,args):
         service=args['service']
         run(['/usr/sbin/nginx','-t'] if service=='nginx' else [PHP_BIN,'-t'])
         run(['/usr/bin/systemctl','restart',service]);return {'message':'Service restarted.'}
+    if operation == 'account.purge':
+        return archive_purge(args)
     account=name(args.get('name'))
     if operation=='account.create': return account_create(account, retry=args.get('retry') is True)
     data=registry()
     if account not in data or data[account]['state'] not in ('active','suspended'):
         raise ValueError('Account not provisioned.')
+    if operation in ('process.list', 'process.signal'):
+        tenant = pwd.getpwnam('ap_' + account)
+        if operation == 'process.list':
+            return process_manager.listing(tenant.pw_uid)
+        return process_manager.send(tenant.pw_uid, args.get('pids'), args.get('signal'))
+    if operation == 'quota.apply':
+        result = quotas.apply(account, data[account], args.get('disk_mib'), args.get('inodes'), run)
+        save(data)
+        return result
+    if operation == 'quota.usage':
+        return quotas.usage(account, data[account], run)
+    if operation == 'account.terminate':
+        return account_terminate(account, data, args)
     if operation=='account.state':
         state=args.get('state')
         if state not in ('active','suspended'): raise ValueError('Invalid state.')
@@ -1104,6 +1265,10 @@ def dispatch(operation,args):
         return manage_site(operation, account, data, args)
     p = pwd.getpwnam('ap_' + account)
     home = BASE / account / 'public_html'
+    if operation == 'cron.exec':
+        return cron_exec.start(account, args, run, '/usr/bin/php')
+    if operation == 'cron.output':
+        return cron_exec.output(account, args.get('job'), run)
     if operation in ('cron.validate', 'cron.run'):
         return tenant_files(account, p, home, {
             'action': 'cron_validate' if operation == 'cron.validate' else 'cron_execute',
@@ -1131,11 +1296,12 @@ def dispatch(operation,args):
         details = metrics.processes(p.pw_uid)
         mailboxes = data[account].get('mail', {}).get('mailboxes', {})
         return {'home':str(BASE/account),'disk_bytes':int(output.split()[0]),'domains':len(data[account]['domains']),
-                'disk_quota_bytes':None, 'cpu_percent':None, 'memory_bytes':details['process_rss'],
+                'disk_quota_bytes':quota_bytes(data[account]), 'inode_quota':data[account].get('quota', {}).get('inodes') or None,
+                'cpu_percent':None, 'memory_bytes':details['process_rss'],
                 'bandwidth_bytes':None, 'inodes':int(inodes.split()[0]), 'processes':details['process_count'],
                 'primary_domain':sites.primary(data[account]), 'databases':len(data[account].get('databases',{})),
                 'mailboxes': sum(not item.get('retired') for item in mailboxes.values()) if mail.PROFILE.is_file() else None,
-                'quota_note':'Disk/CPU/RAM quotas are not enforced in this alpha.'}
+                'quota_note':quota_note(data[account])}
     raise ValueError('Operation not allowlisted.')
 
 class Handler(socketserver.StreamRequestHandler):
