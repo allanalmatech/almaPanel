@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import sys
 import stat
 
 CAPABILITIES = Path('/etc/almapanel/runtimes.json')
@@ -201,7 +202,7 @@ Group={user}
 WorkingDirectory={root}
 ExecStart={command}
 Environment=ALMA_APP_SOCKET={socket}
-ExecStartPost=+/opt/almapanel/venv/bin/python -I {runner.with_name('app_socket_acl.py')} {account} {app} {capabilities['web_user']}
+ExecStartPost=+{sys.executable} -I {runner.with_name('app_socket_acl.py')} {account} {app} {capabilities['web_user']}
 RuntimeDirectory=almapanel-app-{account}-{app}
 RuntimeDirectoryMode=0700
 UMask=0077

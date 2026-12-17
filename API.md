@@ -463,3 +463,25 @@ The agent applies settings synchronously. Success returns `{"message":"Mail conf
 Unauthenticated calls get 401. An account or domain outside the caller's
 scope returns 404. A suspended account or missing domain proof returns 409.
 Agent-side validation and service errors return 502.
+
+## Alpha.33 endpoints
+
+All are session-authenticated and account-scoped unless noted. POST bodies carry
+an `action` field. Reads use GET.
+
+| Path | GET | POST actions |
+|---|---|---|
+| `/api/accounts/{id}/logs?view=visitors\|errors\|statistics\|files\|bandwidth\|resources` | Log views and resource history | `download` (chunked, pinned to inode and size) |
+| `/api/accounts/{id}/remote-databases` | Allowed addresses | `save` |
+| `/api/accounts/{id}/git-repositories` | Repositories and deploy key | `key`, `add`, `fetch`, `branch`, `deploy`, `rollback`, `remove` |
+| `/api/accounts/{id}/ftp` | FTP logins | `create`, `password`, `delete` |
+| `/api/accounts/{id}/web-disk` | Web Disk state | `enable`, `disable` |
+| `/api/accounts/{id}/dynamic-dns` | Host names | `create`, `rotate`, `remove` (token shown once) |
+| `/api/ddns/update?token=…[&ip=…]` | **Public.** Updates one A/AAAA record; throttled per address. This is the only GET that changes state, because routers can only call a URL. | — |
+| `/api/accounts/{id}/mail` | — | `import`, `list_save`, `list_remove`, `greylisting`, `hold`, `held`, `held_release`, `held_delete`, `keys`, `key_generate`, `key_import`, `key_export`, `key_delete` |
+| `/api/accounts/{id}/ssh` | SSH keys | `add`, `remove` |
+| `/api/accounts/{id}/leech?domain=` | Protected folders | `set`, `unlock` |
+| `/api/accounts/{id}/modsecurity?domain=` | Settings and events | `set` |
+| `/api/accounts/{id}/malware` | Last scan | `scan`, `schedule`, `quarantine` |
+| `/api/language` | — | Body `{"language":"en\|fr\|sw"}` |
+| `/api/billing` | Invoices (customers see their own) | `settings`, `price`, `generate`, `charge`, `pay`, `cancel` (administrators and resellers) |

@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
+# Raw Access Logs, Bandwidth and Visitor Statistics read up to 14 rotated days.
+/var/log/almapanel-sites/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 root root
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl reload nginx.service >/dev/null 2>&1 || true
+    endscript
+}

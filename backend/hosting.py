@@ -150,6 +150,49 @@ def databases(db, user, account, method, body, ip):
     return result
 
 
+def malware_scanner(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('malware.status', name=account['name'])
+    action = allowed(body, {'scan', 'schedule', 'quarantine'})
+    fields = {'scan': (), 'schedule': ('weekly',), 'quarantine': ('paths',)}[action]
+    result = c.rpc('malware.' + action, name=account['name'], **{key: body.get(key) for key in fields})
+    c.audit(db, user['id'], 'malware.' + action, account['id'], ip)
+    return result
+
+
+def web_disk(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('webdisk.get', name=account['name'])
+    action = allowed(body, {'enable', 'disable'})
+    fields = {key: body.get(key) for key in ('username', 'password', 'folder')} if action == 'enable' else {}
+    result = c.rpc('webdisk.' + action, name=account['name'], **fields)
+    c.audit(db, user['id'], 'webdisk.' + action, account['id'], ip)
+    return result
+
+
+def ftp_accounts(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('ftp.list', name=account['name'])
+    action = allowed(body, {'create', 'password', 'delete'})
+    fields = {'create': ('label', 'folder', 'password', 'write'), 'password': ('login', 'password'),
+              'delete': ('login',)}[action]
+    result = c.rpc('ftp.' + action, name=account['name'], **{key: body.get(key) for key in fields})
+    c.audit(db, user['id'], 'ftp.' + action, body.get('login') or body.get('label'), ip)
+    return result
+
+
+def remote_databases(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('remote_db.list', name=account['name'])
+    allowed(body, {'save'})
+    hosts = body.get('hosts')
+    if not isinstance(hosts, list) or len(hosts) > 10 or not all(isinstance(item, str) and len(item) <= 49 for item in hosts):
+        raise c.Problem('Enter up to 10 addresses or networks.')
+    result = c.rpc('remote_db.save', name=account['name'], hosts=hosts)
+    c.audit(db, user['id'], 'remote_db.save', account['id'], ip)
+    return result
+
+
 def dns(db, user, account, method, env, body, ip):
     admin = user['role'] == 'admin'
     action = 'get' if method == 'GET' else allowed(body, {'save', 'remove'})
@@ -188,6 +231,32 @@ def git_release(db, user, account, body, ip):
     fields['branch'] = branch_name(fields['branch'])
     return c.enqueue(db, user, account['id'], 'git.release', fields, ip)
 
+GIT_FIELDS = {'key': (), 'add': ('name', 'url', 'branch', 'path'), 'fetch': ('name',), 'branch': ('name', 'branch'),
+              'deploy': ('name', 'commit'), 'rollback': ('name', 'release'), 'remove': ('name', 'confirm')}
+
+
+def git_version_control(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('git_vc', name=account['name'], request={'action': 'git_vc_list'})
+    action = allowed(body, set(GIT_FIELDS))
+    request = {'action': 'git_vc_' + action}
+    for key in GIT_FIELDS[action]:
+        value = body.get(key)
+        if value is not None and (not isinstance(value, str) or len(value) > 350):
+            raise c.Problem(f'Enter a valid {key}.')
+        request[key] = value
+    if action == 'add':
+        # Validate before the URL reaches the audit log.
+        from agent.git_vc import repository_url
+        try:
+            request['url'] = repository_url(request['url'])
+        except ValueError as error:
+            raise c.Problem(str(error)) from None
+    result = c.rpc('git_vc', name=account['name'], request=request)
+    c.audit(db, user['id'], 'git_vc.' + action, request.get('name') or account['id'], ip)
+    return result
+
+
 def metrics(db, account, env):
     query = parse_qs(env.get('QUERY_STRING', ''))
     value = query.get('domain', [''])[0]
@@ -196,6 +265,34 @@ def metrics(db, account, env):
     host = c.domain(value)
     find_domain(db, account, host)
     return c.rpc('metrics.web', name=account['name'], domain=host)
+
+LOG_VIEWS = {'visitors', 'errors', 'statistics', 'files'}
+
+
+def site_logs(db, user, account, method, env, body):
+    """Visitors, Errors, Visitor Statistics, Raw Access Logs and Bandwidth."""
+    if method == 'POST':
+        allowed(body, {'download'})
+        host = c.domain(body.get('domain'))
+        find_domain(db, account, host)
+        return c.rpc('logs.download', name=account['name'], domain=host, file=body.get('file'),
+                     offset=body.get('offset', 0), revision=body.get('revision', ''))
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    view = query.get('view', [''])[0]
+    if view == 'bandwidth':
+        return c.rpc('logs.bandwidth', name=account['name'])
+    if view == 'resources':
+        try:
+            hours = int(query.get('hours', ['24'])[0])
+        except ValueError:
+            raise c.Problem('Choose 6, 24, 72 or 168 hours.') from None
+        return c.rpc('resources.history', name=account['name'], hours=hours)
+    if view not in LOG_VIEWS:
+        raise c.Problem('Choose a supported log view.')
+    host = c.domain(query.get('domain', [''])[0])
+    find_domain(db, account, host)
+    return c.rpc(f'logs.{view}', name=account['name'], domain=host, query=query.get('query', [''])[0])
+
 
 CMS_FIELDS = ('label', 'destination', 'title', 'username', 'email', 'password', 'db_password', 'db_user')
 
@@ -296,6 +393,83 @@ def packages(db, user, account, method, body, ip, kind):
     return result
 
 
+def ddns_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS ddns_hosts (
+        id INTEGER PRIMARY KEY,
+        account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        domain TEXT NOT NULL,
+        label TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        last_ip TEXT,
+        updated INTEGER,
+        created INTEGER NOT NULL,
+        UNIQUE(account_id, domain, label)
+    )""")
+
+
+def ddns_token(raw):
+    import hashlib
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def dynamic_dns(db, user, account, method, body, ip):
+    if method == 'GET':
+        return [dict(row) for row in db.execute(
+            'SELECT id,domain,label,last_ip,updated,created FROM ddns_hosts WHERE account_id=? ORDER BY domain,label',
+            (account['id'],))]
+    action = allowed(body, {'create', 'rotate', 'remove'})
+    if action == 'create':
+        host = c.domain(body.get('domain'))
+        find_domain(db, account, host)
+        label = body.get('label')
+        if not isinstance(label, str) or not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?){0,3}', label):
+            raise c.Problem('Enter a host name relative to the domain, such as home or office.')
+        if db.execute('SELECT count(*) FROM ddns_hosts WHERE account_id=?', (account['id'],)).fetchone()[0] >= 10:
+            raise c.Problem('An account can have up to 10 dynamic DNS host names.', 409)
+        zone = c.rpc('dns.tenant.get', name=account['name'], domain=host)
+        if not zone['active'] or not zone['editable']:
+            raise c.Problem(zone['reason'] or 'Ask the server administrator to create a managed DNS zone for this domain first.', 409)
+        raw = 'ddns-' + secrets.token_urlsafe(32)
+        db.execute('INSERT INTO ddns_hosts(account_id,domain,label,token_hash,created) VALUES(?,?,?,?,?)',
+                   (account['id'], host, label, ddns_token(raw), int(time.time())))
+        c.audit(db, user['id'], 'ddns.create', f'{label}.{host}', ip)
+        return {'message': 'Dynamic DNS host created. Copy the update URL now; it is shown only once.', 'token': raw}
+    row = db.execute('SELECT * FROM ddns_hosts WHERE id=? AND account_id=?', (body.get('id'), account['id'])).fetchone()
+    if not row:
+        raise c.Problem('Dynamic DNS host not found.', 404)
+    if action == 'remove':
+        db.execute('DELETE FROM ddns_hosts WHERE id=?', (row['id'],))
+        c.audit(db, user['id'], 'ddns.remove', f"{row['label']}.{row['domain']}", ip)
+        return {'message': 'Dynamic DNS host removed. Its DNS record was left in the zone.'}
+    raw = 'ddns-' + secrets.token_urlsafe(32)
+    db.execute('UPDATE ddns_hosts SET token_hash=? WHERE id=?', (ddns_token(raw), row['id']))
+    c.audit(db, user['id'], 'ddns.rotate', f"{row['label']}.{row['domain']}", ip)
+    return {'message': 'New update URL created. The old one no longer works.', 'token': raw}
+
+
+def ddns_update(db, env, ip):
+    """Public endpoint for routers and scripts. The token selects exactly one host name."""
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    header = env.get('HTTP_AUTHORIZATION', '')
+    raw = header[7:] if header.startswith('Bearer ') else query.get('token', [''])[0]
+    if not isinstance(raw, str) or not re.fullmatch(r'ddns-[A-Za-z0-9_-]{43}', raw):
+        raise c.Problem('badauth', 401)
+    row = db.execute('''SELECT h.*, a.name AS account, a.state FROM ddns_hosts h JOIN accounts a ON a.id=h.account_id
+                        WHERE h.token_hash=?''', (ddns_token(raw),)).fetchone()
+    if not row or row['state'] != 'active':
+        raise c.Problem('badauth', 401)
+    address = query.get('ip', [''])[0] or ip
+    if row['updated'] and time.time() - row['updated'] < 60 and row['last_ip'] == address:
+        return {'result': 'nochg', 'ip': address}
+    try:
+        result = c.rpc('dns.dynamic', name=row['account'], domain=row['domain'], label=row['label'], ip=address)
+    except c.Problem as error:
+        raise c.Problem(str(error), 400 if error.status == 502 else error.status) from None
+    db.execute('UPDATE ddns_hosts SET last_ip=?, updated=? WHERE id=?', (result['ip'], int(time.time()), row['id']))
+    c.audit(db, None, 'ddns.update', f"{row['label']}.{row['domain']}", ip)
+    return result
+
+
 def domain_table(db):
     db.execute("""CREATE TABLE IF NOT EXISTS domain_proofs (
         account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -359,6 +533,30 @@ def site_security(db, user, account, method, env, body, ip):
     return result
 
 
+def leech_protection(db, user, account, method, env, body, ip):
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    host = c.domain(query.get('domain', [''])[0] if method == 'GET' else body.get('domain'))
+    find_domain(db, account, host)
+    if method == 'GET':
+        return c.rpc('leech.list', name=account['name'], domain=host)
+    action = allowed(body, {'set', 'unlock'})
+    result = c.rpc('leech.' + action, name=account['name'], domain=host, path=body.get('path'), limit=body.get('limit'))
+    c.audit(db, user['id'], 'leech.' + action, host, ip)
+    return result
+
+
+def modsecurity(db, user, account, method, env, body, ip):
+    query = parse_qs(env.get('QUERY_STRING', ''))
+    host = c.domain(query.get('domain', [''])[0] if method == 'GET' else body.get('domain'))
+    find_domain(db, account, host)
+    if method == 'GET':
+        return c.rpc('modsec.get', name=account['name'], domain=host)
+    allowed(body, {'set'})
+    result = c.rpc('modsec.set', name=account['name'], domain=host, settings=body.get('settings'))
+    c.audit(db, user['id'], 'modsec.set', host, ip)
+    return result
+
+
 def site_options(db, user, account, method, env, body, ip):
     query = parse_qs(env.get('QUERY_STRING', ''))
     host = c.domain(query.get('domain', [''])[0] if method == 'GET' else body.get('domain'))
@@ -374,6 +572,16 @@ def site_options(db, user, account, method, env, body, ip):
     return result
 
 
+def ssh(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('ssh.list', name=account['name'])
+    action = allowed(body, {'add', 'remove'})
+    result = c.rpc(f'ssh.{action}', name=account['name'], public_key=body.get('public_key'),
+                   label=body.get('label'), fingerprint=body.get('fingerprint'))
+    c.audit(db, user['id'], f'ssh.{action}', account['id'], ip)
+    return result
+
+
 def sftp(db, user, account, method, body, ip):
     if method == 'GET':
         return c.rpc('sftp.list', name=account['name'])
@@ -385,6 +593,13 @@ def sftp(db, user, account, method, body, ip):
 
 
 MAIL_VIEWS = {'rules', 'usage', 'track', 'deliverability'}
+MAIL_EXTRA_FIELDS = {
+    'import': ('content',), 'list_save': ('address', 'settings'), 'list_remove': ('address',),
+    'greylisting': ('enabled',), 'hold': ('address', 'settings'), 'held': ('address',),
+    'held_release': ('address', 'ids', 'allow'), 'held_delete': ('address', 'ids'),
+    'keys': ('address',), 'key_generate': ('address', 'passphrase'), 'key_import': ('address', 'key'),
+    'key_export': ('address', 'fingerprint', 'secret', 'passphrase'), 'key_delete': ('address', 'fingerprint'),
+}
 
 
 def mail(db, user, account, method, body, ip, env=None):
@@ -398,7 +613,15 @@ def mail(db, user, account, method, body, ip, env=None):
         return c.rpc(f'mail.{tool}', name=account['name'], domain=query.get('domain', [None])[0],
                      query=query.get('query', [''])[0])
     action = allowed(body, {'domain', 'create', 'password', 'quota', 'state', 'retire', 'restore',
-                            'forward', 'unforward', 'default', 'autoresponder', 'filters', 'spam'})
+                            'forward', 'unforward', 'default', 'autoresponder', 'filters', 'spam',
+                            'import', 'list_save', 'list_remove', 'greylisting', 'hold', 'held', 'held_release',
+                            'held_delete', 'keys', 'key_generate', 'key_import', 'key_export', 'key_delete'})
+    if action in MAIL_EXTRA_FIELDS:
+        fields = {key: body.get(key) for key in MAIL_EXTRA_FIELDS[action]}
+        result = c.rpc(f'mail.{action}', name=account['name'], **fields)
+        if action not in ('held', 'keys', 'key_export'):
+            c.audit(db, user['id'], f'mail.{action}', account['id'], ip)
+        return result
     if action in ('default', 'autoresponder', 'filters', 'spam'):
         if action == 'default':
             host = c.domain(body.get('domain'))

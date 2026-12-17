@@ -602,3 +602,19 @@ The full list, phases and requirements are in docs/ROADMAP.md.
 - [ ] Move to a phpMyAdmin release that fixes the open 5.2.3 issues when one ships.
 - [ ] Drop the `ap_pma_<account>` login when an account is suspended or removed.
 - [ ] Phase A email (DKIM, spam filters, greylisting, routing, importer): work in progress, not in alpha.20.
+
+## Alpha.33 remaining dashboard tools
+
+- [x] Implement every tool that showed a Planned badge (see docs/ROADMAP.md).
+- [x] Local tests: real Nginx (including ModSecurity with the CRS), MariaDB, vsftpd,
+  sshd with the bubblewrap jail, WebDAV through Nginx, GnuPG, Git and Sieve compile.
+- [x] Chromium smoke test across all new pages, builder drag-and-drop and French.
+- [ ] Run each `installer/enable-*.sh` added in alpha.33 on the Amazon Linux server
+  and repeat the tool's acceptance there (ModSecurity is Ubuntu-only).
+- [ ] Confirm vsftpd per-user `guest_username` mapping and passive ports through the
+  EC2 security group; confirm bubblewrap user namespaces on AL2023.
+- [ ] Verify Postfix accepts the policy service on the installed mail host and that
+  greylisted mail arrives after retry.
+- [ ] Run a real ClamAV scan with downloaded signatures and check memory on the VM.
+- [ ] Review Kiswahili and French wording with native speakers; extend coverage.
+- [ ] FTP Connections, in-browser terminal, Git push and webhooks remain open.

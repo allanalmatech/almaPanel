@@ -7,6 +7,7 @@ import stat
 import tempfile
 import threading
 from types import SimpleNamespace
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -105,7 +106,8 @@ class Rendering(unittest.TestCase):
         self.assertIn('ExecStart=/usr/bin/node /srv/almapanel/accounts/hosting/public_html/apps/server.js', node)
         self.assertIn('NoNewPrivileges=yes', node)
         self.assertIn('RestrictAddressFamilies=AF_UNIX', node)
-        self.assertIn('ExecStartPost=+/opt/almapanel/venv/bin/python -I /opt/almapanel/agent/app_socket_acl.py', node)
+        # The agent's own interpreter: the venv on Amazon Linux, system Python on Ubuntu.
+        self.assertIn(f'ExecStartPost=+{sys.executable} -I /opt/almapanel/agent/app_socket_acl.py', node)
         self.assertNotIn('/bin/sh', node)
         python = runtimes.render_unit('hosting', 'wsgi', {
             'runtime': 'python', 'version': '3.12', 'entry': 'project.wsgi:application', 'enabled': True,

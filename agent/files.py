@@ -25,6 +25,11 @@ PRIVATE_ACTIONS = {
     'trash', 'trash_list', 'trash_restore', 'trash_purge',
 } | file_tools.BACKUP_ACTIONS | uploads.ACTIONS
 
+# Git Version Control keeps mirrors and the deploy key in the private folder.
+GIT_ACTIONS = {'git_vc_list', 'git_vc_key', 'git_vc_add', 'git_vc_fetch', 'git_vc_branch', 'git_vc_deploy',
+               'git_vc_rollback', 'git_vc_remove'}
+
+
 def operate(root, request, private=None):
     parts = components(request.get('path', ''))
     action = request.get('action')
@@ -32,6 +37,12 @@ def operate(root, request, private=None):
         return uploads.operate(root, private, parts, request)
     if action in PRIVATE_ACTIONS:
         return file_tools.private_operation(root, private, parts, request)
+    if action in GIT_ACTIONS:
+        if __package__:
+            from .git_vc import operate as git_operate
+        else:
+            from git_vc import operate as git_operate
+        return git_operate(root, private, request)
     if action in ('sql_import', 'sql_export'):
         if __package__:
             from .sqltransfer import transfer

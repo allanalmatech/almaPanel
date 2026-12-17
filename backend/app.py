@@ -11,7 +11,7 @@ import sqlite3
 import time
 from urllib.parse import parse_qs
 from backend import core as c
-from backend import hosting, notifications, schedules, security
+from backend import billing, hosting, notifications, schedules, security
 
 MAX_BODY = 1_500_000
 DUMMY_HASH = c.password_hash('dummy-password-for-timing-only')
@@ -81,6 +81,10 @@ def api(env, body, db, headers):
         c.audit(db, row['id'], 'login', row['id'], ip)
         headers.append(('Set-Cookie', 'alma_session='+raw+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=3600'))
         return {'csrf': csrf}
+    if path == '/api/ddns/update' and method == 'GET':
+        # Routers can only call a URL, so this public GET changes one DNS record.
+        throttle(db, 'ddns-ip:' + ip, limit=30, window=900)
+        return hosting.ddns_update(db, env, ip)
     authorization = env.get('HTTP_AUTHORIZATION')
     if authorization:
         user = security.authenticate_token(db, authorization, path, method)
@@ -107,6 +111,8 @@ def api(env, body, db, headers):
         if method == 'POST' and body.get('action') == 'create':
             throttle(db, 'token:' + str(user['id']))
         return security.tokens(db, user, method, body, ip)
+    if path == '/api/language' and method == 'POST':
+        return security.language(db, user, body, ip)
     if path == '/api/profile':
         return security.profile(db, user, method, body, ip)
     if path == '/api/me' and method == 'GET':
@@ -173,6 +179,8 @@ def api(env, body, db, headers):
         throttle(db, 'dns-lookup:' + str(user['id']), limit=20, window=60)
         return c.rpc('dns.lookup', domain=c.domain(fields.get('domain', [''])[0]),
                      kind=fields.get('type', ['A'])[0])
+    if path == '/api/billing':
+        return billing.handle(db, user, method, body, ip)
     if path == '/api/notifications':
         return notifications.inbox(db, user, method, body, ip)
     if path == '/api/jobs' and method == 'GET':
@@ -251,6 +259,8 @@ def api(env, body, db, headers):
             return hosting.files(db, user, account, method, env, body, ip)
         if action == 'mail':
             return hosting.mail(db, user, account, method, body, ip, env)
+        if action == 'ssh':
+            return hosting.ssh(db, user, account, method, body, ip)
         if action == 'sftp':
             return hosting.sftp(db, user, account, method, body, ip)
         if action == 'site-security':
@@ -283,6 +293,24 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'dynamic-dns':
+            return hosting.dynamic_dns(db, user, account, method, body, ip)
+        if action == 'leech':
+            return hosting.leech_protection(db, user, account, method, env, body, ip)
+        if action == 'modsecurity':
+            return hosting.modsecurity(db, user, account, method, env, body, ip)
+        if action == 'malware':
+            return hosting.malware_scanner(db, user, account, method, body, ip)
+        if action == 'web-disk':
+            return hosting.web_disk(db, user, account, method, body, ip)
+        if action == 'ftp':
+            return hosting.ftp_accounts(db, user, account, method, body, ip)
+        if action == 'git-repositories':
+            return hosting.git_version_control(db, user, account, method, body, ip)
+        if action == 'remote-databases':
+            return hosting.remote_databases(db, user, account, method, body, ip)
+        if action == 'logs':
+            return hosting.site_logs(db, user, account, method, env, body)
     raise c.Problem('Endpoint not found.',404)
 
 def application(env, start_response):
@@ -293,7 +321,7 @@ def application(env, start_response):
     try:
         path=env.get('PATH_INFO','/')
         if not path.startswith('/api/'):
-            static={'/':'index.html','/app.js':'app.js','/hosting.js':'hosting.js','/files.js':'files.js','/file_editor.js':'file_editor.js','/style.css':'style.css','/logo.svg':'logo.svg','/contour.svg':'contour.svg','/fonts/fraunces.woff2':'fonts/fraunces.woff2','/fonts/fraunces-italic.woff2':'fonts/fraunces-italic.woff2','/fonts/geist.woff2':'fonts/geist.woff2','/fonts/geist-mono.woff2':'fonts/geist-mono.woff2'}
+            static={'/':'index.html','/app.js':'app.js','/hosting.js':'hosting.js','/tools.js':'tools.js','/i18n.js':'i18n.js','/builder.js':'builder.js','/files.js':'files.js','/file_editor.js':'file_editor.js','/style.css':'style.css','/logo.svg':'logo.svg','/contour.svg':'contour.svg','/fonts/fraunces.woff2':'fonts/fraunces.woff2','/fonts/fraunces-italic.woff2':'fonts/fraunces-italic.woff2','/fonts/geist.woff2':'fonts/geist.woff2','/fonts/geist-mono.woff2':'fonts/geist-mono.woff2'}
             if path not in static or env['REQUEST_METHOD']!='GET':
                 raise c.Problem('Not found.',404)
             file=c.ROOT/'frontend'/static[path]

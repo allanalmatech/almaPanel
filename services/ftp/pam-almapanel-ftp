@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Alma Tech Labs Inc. SPDX-License-Identifier: LicenseRef-AlmaTech-Pending
+auth     required pam_exec.so quiet expose_authtok /usr/libexec/almapanel/ftp-auth
+# pam_exec ignores setcred; vsftpd needs one module in the auth stack to succeed there.
+auth     required pam_permit.so
+account  required pam_permit.so
+session  required pam_permit.so

@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import sys
 from backend.core import name,domain,Problem
-from agent import databases, dns, files, file_tools, mail, metrics, php_settings, runtimes, sftp_access, site_options, site_security, sites
+from agent import databases, dns, files, file_tools, ftp, leech, mail, malware, modsecurity, metrics, php_settings, remote_db, resource_history, runtimes, sftp_access, ssh_access, site_logs, site_options, site_security, sites, webdisk
 
 BASE=Path('/srv/almapanel/accounts')
 REGISTRY=Path('/var/lib/almapanel-agent/registry.json')
@@ -231,13 +231,13 @@ def ensure_account_private(home, tenant):
 
 def files_argv(account, home, request):
     argv = [sys.executable, '-I', str(ROOT / 'agent/files.py'), str(home)]
-    if request.get('action') in files.PRIVATE_ACTIONS | {'sql_import', 'sql_export', 'sql_download', 'sql_delete'}:
+    if request.get('action') in files.PRIVATE_ACTIONS | files.GIT_ACTIONS | {'sql_import', 'sql_export', 'sql_download', 'sql_delete'}:
         argv.append(str(ensure_account_private(BASE / account, pwd.getpwnam('ap_' + account))))
     return argv
 
 
 def tenant_files(account, tenant, home, request):
-    timeout = 140 if request.get('action') in ('wordpress_install', 'easy_web_install', 'classicpress_install') else 90
+    timeout = 140 if request.get('action') in ('wordpress_install', 'easy_web_install', 'classicpress_install', 'git_vc_add', 'git_vc_fetch', 'git_vc_deploy') else 90
     child = subprocess.run(
         files_argv(account, home, request), input=json.dumps(request), capture_output=True,
         text=True, timeout=timeout, user=tenant.pw_uid, group=tenant.pw_gid, extra_groups=[],
@@ -475,7 +475,9 @@ def protect_site(operation, account, data, args):
     try:
         atomic(credential, record, 0o640)
         os.chown(credential, 0, web_gid)
-        rules[path] = {'id': hash_id, 'username': args['username']}
+        # A new password keeps the Leech Protection limit and clears any lock.
+        kept = {'leech': rules[path]['leech']} if rules.get(path, {}).get('leech') else {}
+        rules[path] = {'id': hash_id, 'username': args['username'], **kept}
         apply_sites(account, data, before)
     except Exception:
         if prior is None:
@@ -511,6 +513,28 @@ def website_options(operation, account, data, args):
     labels = {'indexes': 'Directory index settings', 'error_pages': 'Error pages',
               'hotlink': 'Hotlink protection', 'mime': 'MIME types', 'optimize': 'Website optimization'}
     return {'message': labels[section] + ' applied.', section: value}
+
+
+def website_firewall(operation, account, data, args):
+    from copy import deepcopy
+
+    host = domain(args.get('domain'))
+    meta = data[account]
+    if host not in meta['domains'] or sites.site_for(meta, host).get('kind', 'site') != 'site':
+        raise ValueError('Choose a website owned by this account.')
+    site = meta.setdefault('sites', {}).setdefault(host, {})
+    if operation == 'modsec.get':
+        return {'domain': host, 'available': modsecurity.available(),
+                'settings': site.get('modsecurity', {'mode': 'off', 'disabled_rules': []}),
+                'events': modsecurity.events(host)}
+    if operation != 'modsec.set':
+        raise ValueError('ModSecurity operation not allowed.')
+    if not modsecurity.available():
+        raise ValueError('The server administrator needs to run installer/enable-modsecurity.sh first.')
+    before = deepcopy(meta)
+    site['modsecurity'] = modsecurity.settings(args.get('settings'))
+    apply_sites(account, data, before)
+    return {'message': 'ModSecurity settings applied.', 'settings': site['modsecurity']}
 
 
 def install_wordpress(account, data, args, application='wordpress'):
@@ -836,6 +860,10 @@ def package_run(account, kind, action, args):
     return {'output': bytes(output[-65536:]).decode(errors='replace')}
 
 
+REMOTE_DB_SYNC = {'database.grant', 'database.revoke', 'database.user_create', 'database.user_password',
+                  'database.user_rename', 'database.user_delete', 'database.delete', 'database.rename'}
+
+
 def dispatch(operation,args):
     if operation == 'dns.lookup':
         return dns.lookup(args.get('domain'), args.get('kind'), run)
@@ -851,6 +879,15 @@ def dispatch(operation,args):
             raise ValueError('Configure the off-site repository first.')
         run(['/usr/bin/systemctl', '--no-block', 'start', 'almapanel-offsite-backup.service'], timeout=10)
         return {'message': 'Off-site backup requested. Refresh status to track the run.'}
+    if operation == 'mail.policy_sync':
+        settings = mail.profile()
+        if not settings:
+            raise ValueError('Managed mail is not installed.')
+        mail.apply(registry(), settings, run, atomic)
+        return {'message': 'Mail maps and policy rules rewritten.'}
+    if operation == 'leech.enforce':
+        data = registry()
+        return leech.enforce(data, atomic, lambda: save(data), WEB_USER)
     if operation == 'runtime.list':
         capabilities = runtime_capabilities()
         return {'default_php': capabilities['default_php'],
@@ -888,7 +925,14 @@ def dispatch(operation,args):
         meta['state'] = state
         try:
             sftp_access.sync(account, meta, atomic)
+            ssh_access.sync(account, meta, atomic, run)
             sync_apps(account, meta, state == 'active')
+            webdisk.sync_state(account, meta, state == 'active', run)
+            if meta.get('ftp_accounts') and ftp.profile():
+                ftp.apply(data, atomic)
+            if meta.get('remote_db_hosts'):
+                remote_db.sync(account, meta if state == 'active' else {**meta, 'remote_db_hosts': []}, run)
+                remote_db.apply_firewall(data, run, atomic, remote_db.profile())
             if mail_settings:
                 mail.apply(data, mail_settings, run, atomic, save)
             else:
@@ -956,17 +1000,49 @@ def dispatch(operation,args):
         return package_run(account, 'perl', operation.split('.', 1)[1], args)
     if operation.startswith('mail.'):
         return mail.manage(operation, account, data, args, run, atomic, save)
+    if operation.startswith('ssh.'):
+        return ssh_access.manage(operation, account, data, args, atomic, lambda: save(data), run)
     if operation.startswith('sftp.'):
         return sftp_access.manage(operation, account, data, args, atomic, save)
     if operation.startswith('site_security.'):
         return protect_site(operation, account, data, args)
+    if operation.startswith('leech.'):
+        return leech.manage(operation, account, data, args, atomic, lambda: save(data), WEB_USER)
+    if operation.startswith('modsec.'):
+        return website_firewall(operation, account, data, args)
     if operation.startswith('site_options.'):
         return website_options(operation, account, data, args)
+    if operation == 'sites.refresh':
+        # Re-render every website of the account with the current templates.
+        apply_sites(account, data, data[account])
+        return {'message': 'Website configuration refreshed.'}
+    if operation.startswith('logs.'):
+        meta = data[account]
+        if operation == 'logs.bandwidth':
+            return site_logs.bandwidth(account, list(meta['domains']))
+        host = domain(args.get('domain'))
+        if host not in meta['domains']:
+            raise ValueError('Domain does not belong to this account.')
+        if operation == 'logs.visitors':
+            return site_logs.visitors(account, host, args.get('query') or '')
+        if operation == 'logs.errors':
+            return site_logs.errors(account, host)
+        if operation == 'logs.statistics':
+            return site_logs.statistics(account, host)
+        if operation == 'logs.files':
+            return site_logs.files_view(account, host)
+        if operation == 'logs.download':
+            return site_logs.download(account, host, args)
+        raise ValueError('Log operation not allowed.')
+    if operation == 'resources.history':
+        return resource_history.history(account, data[account], args.get('hours'))
     if operation == 'metrics.web':
         host = domain(args.get('domain'))
         if host not in data[account]['domains']:
             raise ValueError('Domain does not belong to this account.')
         return metrics.web_requests(account, host)
+    if operation == 'dns.dynamic':
+        return dns.dynamic_update(account, data, args, run, configs, lambda: save(data))
     if operation.startswith('dns.'):
         return dns.replace(operation, account, data, args, run, configs, lambda: save(data))
     if operation == 'wordpress.install':
@@ -996,8 +1072,34 @@ def dispatch(operation,args):
             'engine': login['engine'], 'database': login['database'], 'username': login['username'],
             'password': password, 'content': args.get('content', ''),
         })
+    if operation.startswith('malware.'):
+        tenant = pwd.getpwnam('ap_' + account)
+        public = BASE / account / 'public_html'
+        trash = lambda path: tenant_files(account, tenant, public, {'action': 'trash', 'path': path})
+        return malware.manage(operation, account, data[account], args, run, lambda: save(data), trash)
+    if operation.startswith('webdisk.'):
+        return webdisk.manage(operation, account, data, args, run, atomic, configs, unit_config, WEB_USER,
+                              lambda: save(data))
+    if operation.startswith('ftp.'):
+        if operation == 'ftp.sync':
+            if ftp.profile():
+                ftp.apply(data, atomic)
+            return {'message': 'FTP logins synchronized.'}
+        tenant = pwd.getpwnam('ap_' + account)
+        public = BASE / account / 'public_html'
+        check = lambda path: tenant_files(account, tenant, public, {'action': 'folder_check', 'path': path})
+        return ftp.manage(operation, account, data, args, atomic, lambda: save(data), check)
+    if operation.startswith('remote_db.'):
+        return remote_db.manage(operation, account, data, args, run, atomic, lambda: save(data))
     if operation.startswith('database.'):
-        return databases.manage(operation, account, data[account], args, run, lambda: save(data))
+        result = databases.manage(operation, account, data[account], args, run, lambda: save(data))
+        if operation in REMOTE_DB_SYNC and data[account].get('remote_db_hosts'):
+            try:
+                remote_db.sync(account, data[account], run)
+            except Exception:
+                logging.exception('Remote database access sync failed')
+                raise ValueError('The change was saved, but remote access could not be updated. Save Remote Database Access again.') from None
+        return result
     if operation.startswith('domain.') or operation.startswith('tls.'):
         return manage_site(operation, account, data, args)
     p = pwd.getpwnam('ap_' + account)
@@ -1009,6 +1111,11 @@ def dispatch(operation,args):
         })
     if operation == 'backup.scheduled':
         return tenant_files(account, p, home, {'action': 'backup_scheduled', 'retain': args.get('retain')})
+    if operation == 'git_vc':
+        request = args.get('request') or {}
+        if not isinstance(request, dict) or request.get('action') not in files.GIT_ACTIONS:
+            raise ValueError('Git operation not allowed.')
+        return tenant_files(account, p, home, request)
     if operation == 'git.release':
         request = {key: args.get(key) for key in ('repository', 'branch', 'destination')}
         request['action'] = 'git_release'

@@ -30,34 +30,34 @@ const catalog=[
     {label:'Hosting Management',roles:MANAGERS,tools:[['Hosting Accounts','accounts',7,'Create, suspend and retry hosting accounts'],['Hosting Packages','packages',15,'Enforce domain-count allocations']]},
     {label:'Email',tools:[['Email Accounts','mail',10,'Create mailboxes, passwords and quotas'],['Forwarders','forwarders',10,'Forward addresses to other mailboxes'],
         ['Email Routing','email-routing',10,'Choose local or remote mail delivery for a domain'],['Autoresponders','autoresponders',10,'Send automatic replies while away'],
-        ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','soon-mailing-lists',7,'Run discussion and announcement lists',SOON],
+        ['Default Address','default-address',10,'Catch mail sent to unknown addresses'],['Mailing Lists','mailing-lists',7,'Run discussion and announcement lists'],
         ['Track Delivery','track-delivery',4,'Follow messages through the mail server'],['Global Email Filters','global-email-filters',11,'Filter mail for every address in the account'],
         ['Email Filters','email-filters',11,'Sort or discard mail for one address'],['Email Deliverability','email-deliverability',11,'Check MX, SPF, DKIM and DMARC records'],
-        ['Address Importer','soon-address-importer',8,'Create many addresses or forwarders from a file',SOON],['Spam Filters','spam-filters',11,'Move server-classified spam out of the inbox'],
-        ['Encryption','soon-encryption',3,'Manage keys for encrypted mail',SOON],['Challenge-Response Filter','soon-challenge-response',11,'Hold mail from unknown senders until they confirm',SOON],
-        ['Configure Greylisting','soon-greylisting',14,'Delay first-time senders to reduce spam',SOON],['Email Disk Usage','email-disk-usage',4,'See storage used by each mailbox']]},
+        ['Address Importer','address-importer',8,'Create many addresses or forwarders from a file'],['Spam Filters','spam-filters',11,'Move server-classified spam out of the inbox'],
+        ['Encryption','encryption',3,'Manage keys for encrypted mail'],['Challenge-Response Filter','challenge-response',11,'Hold mail from unknown senders for review'],
+        ['Configure Greylisting','greylisting',14,'Delay first-time senders to reduce spam'],['Email Disk Usage','email-disk-usage',4,'See storage used by each mailbox']]},
     {label:'Files',tools:[['File Manager','files',0,'Browse, upload and edit website files'],['Images','files',0,'Resize and convert pictures from the file list'],
         ['Directory Privacy','directory-privacy',3,'Password-protect website folders'],['Disk Usage','usage',4,'Measure actual account storage'],
         ['Website Backups','backups',0,'Back up and restore website files'],['Trash','trash',0,'Recover files and folders'],['SFTP Access','sftp',3,'Manage keys for file transfer'],
-        ['Git Deployment','git',5,'Stage a public repository in a new site folder'],['Web Disk','soon-web-disk',0,'Open your files as a network drive',SOON],
-        ['FTP Accounts','soon-ftp-accounts',7,'Create FTP logins limited to a folder',SOON],['Backup Wizard','soon-backup-wizard',0,'Step-by-step full backup and restore',SOON],
-        ['Git Version Control','soon-git-version-control',5,'Create, clone and deploy private repositories',SOON]]},
+        ['Git Deployment','git',5,'Stage a public repository in a new site folder'],['Web Disk','web-disk',0,'Open your files as a network drive'],
+        ['FTP Accounts','ftp-accounts',7,'Create FTP logins limited to a folder'],['Backup Wizard','backup-wizard',0,'Step-by-step backup and restore'],
+        ['Git Version Control','git-version-control',5,'Connect, review and deploy private repositories']]},
     {label:'Databases',tools:[['Databases','databases',1,'Databases, users and privileges for MariaDB and PostgreSQL'],
         ['phpMyAdmin','phpmyadmin',1,'Browse tables and run SQL in the browser'],['Database Wizard','database-wizard',1,'Create a database, user and privileges step by step'],
-        ['Remote Database Access','soon-remote-database',2,'Allow chosen hosts to connect to your databases',SOON]]},
+        ['Remote Database Access','remote-database',2,'Allow chosen hosts to connect to your databases']]},
     {label:'Domains',tools:[['Domains','domains',2,'Manage websites, aliases and document roots'],['Redirects','redirects',2,'Send a domain to another address'],
         ['WordPress Management','wordpress',15,'Install WordPress on an HTTPS website'],['Zone Editor','zone-editor',2,'Edit DNS records for your domains'],
-        ['Site Publisher','soon-site-publisher',8,'Publish a simple starter page quickly',SOON],['Website Builder','soon-website-builder',6,'Design pages with a drag-and-drop editor',SOON],
-        ['Dynamic DNS','soon-dynamic-dns',2,'Keep a hostname pointed at a changing IP address',SOON]]},
+        ['Site Publisher','site-publisher',8,'Publish a simple starter page quickly'],['Website Builder','website-builder',6,'Design pages with a drag-and-drop editor'],
+        ['Dynamic DNS','dynamic-dns',2,'Keep a hostname pointed at a changing IP address']]},
     {label:'Metrics',tools:[['Metrics','metrics',4,'Review recent requests and account processes'],
-        ['Visitors','soon-visitors',4,'Browse recent visitors to each website',SOON],['Errors','soon-errors',8,'Read recent website error messages',SOON],
-        ['Bandwidth','soon-bandwidth',4,'See data transferred by each website',SOON],['Raw Access Logs','soon-raw-access',8,'Download website access logs',SOON],
-        ['Visitor Statistics','soon-visitor-statistics',4,'Charts of visits, pages and referrers',SOON],['Resource Usage','soon-resource-usage',13,'CPU, memory and process limits over time',SOON]]},
+        ['Visitors','visitors',4,'Browse recent visitors to each website'],['Errors','errors',8,'Read recent website error messages'],
+        ['Bandwidth','bandwidth',4,'See data transferred by each website'],['Raw Access Logs','raw-access',8,'Download website access logs'],
+        ['Visitor Statistics','visitor-statistics',4,'Charts of visits, pages and referrers'],['Resource Usage','resource-usage',13,'CPU, memory and process usage over time']]},
     {label:'Security',tools:[['SSL/TLS','tls',3,'Issue or install website certificates'],['SSL/TLS Status','ssl-status',3,'Check certificate expiry for each website'],
         ['IP Blocker','ip-blocker',11,'Block website visitors by IP address or network'],['Hotlink Protection','hotlink',11,'Stop other websites embedding your media'],
         ['Two-Factor Authentication','two-factor',3,'Require an authenticator code to sign in'],['API Tokens','tokens',3,'Manage read-only access to hosting data'],
-        ['SSH Access','soon-ssh-access',5,'Manage keys for secure shell access',SOON],['Leech Protection','soon-leech-protection',11,'Lock shared passwords for protected folders',SOON],
-        ['ModSecurity','soon-modsecurity',11,'Web application firewall rules for your websites',SOON],['Malware Scanner','soon-malware-scanner',11,'Scan website files for known malware',SOON]]},
+        ['SSH Access','ssh-access',5,'Manage keys for secure shell access'],['Leech Protection','leech-protection',11,'Lock shared passwords for protected folders'],
+        ['ModSecurity','modsecurity',11,'Web application firewall rules for your websites'],['Malware Scanner','malware-scanner',11,'Scan website files for known malware']]},
     {label:'Software',tools:[['PHP Settings','php',5,'Manage resource settings and errors for your PHP-FPM pool'],['Optimize Website','optimize',4,'Compress text content so pages load faster'],
         ['PHP Version Manager','php-versions',5,'Choose a PHP version for each website'],['App Installer','app-installer',15,'Install WordPress, Easy Web and ClassicPress'],
         ['Setup Node.js App','nodejs',5,'Run a Node.js application behind your domain'],['Setup Python App','python',5,'Run a Python application behind your domain'],
@@ -67,9 +67,9 @@ const catalog=[
         ['Indexes','indexes',0,'Choose folders that show a file listing'],['Error Pages','error-pages',8,'Show your own pages for HTTP errors'],
         ['MIME Types','mime-types',8,'Tell browsers how to handle file extensions']]},
     {label:'Preferences',tools:[['Preferences','preferences',9,'Contact details, password and two-factor sign-in'],['Operation History','jobs',5,'Track queued and completed operations'],
-        ['Notifications','notifications',4,'Review completed or failed jobs'],['Change Language','soon-language',2,'Use the panel in another language',SOON]]},
+        ['Notifications','notifications',4,'Review completed or failed jobs'],['Change Language','language',2,'Use the panel in another language']]},
     {label:'Billing & Support',tools:[['Support & About','about',12,'Alma Tech Labs Inc. contact and product information'],['Feature Availability','availability',12,'Implemented features and remaining work'],
-        ['Billing','soon-billing',15,'Invoices, payments and plan changes',SOON]]},
+        ['Billing','billing',15,'Invoices, payments and plan prices']]},
     {label:'Server Administration',roles:ADMINS,tools:[['Server Information','system',13,'Live Linux resource and service status'],['Off-site Backups','offsite-backups',0,'Run encrypted backups and check progress'],['Zone Editor (server)','dns',2,'Manage authoritative DNS records'],['Resellers','resellers',7,'Create resellers with account limits'],['Audit Log','audit',5,'Review administrative activity']]}];
 // Tiles that open an existing tool under a familiar name.
 const ALIASES={'forwarders':'mail','directory-privacy':'site-security','ip-blocker':'site-security','redirects':'domains','ssl-status':'tls','two-factor':'preferences'};
@@ -87,7 +87,7 @@ function table(headers,items){return `<div class="table-wrap"><table><thead><tr>
 const field=(name,label,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" required ${extra}></label>`;
 function accountPath(s){if(!account)throw Error('Create or select a hosting account first.');return `/accounts/${account.id}/${s}`;}
 async function refreshAccounts(){accounts=await api('/accounts');const previous=account?.id;account=accounts.find(a=>a.id===previous)||accounts[0]||null;$('#account-select').innerHTML=accounts.length?accounts.map(a=>`<option value="${a.id}">${esc(a.name)} · ${esc(a.state)}</option>`).join(''):'<option>No hosting accounts</option>';if(account)$('#account-select').value=account.id;await stats();}
-async function stats(){let data={};if(account?.state==='active'){try{data=await api(accountPath('stats'));}catch(e){data.error=e.message;}}accountStats=data;$('#statistics').innerHTML=`<h2>General information</h2><dl><dt>Current user</dt><dd>${esc(me.username)}</dd><dt>Account</dt><dd>${esc(account?.name||'None selected')}</dd><dt>Hosting package</dt><dd>${esc(account?.package||'—')}</dd><dt>Primary domain</dt><dd>${esc(data.primary_domain||'—')}</dd><dt>Databases</dt><dd>${esc(data.databases??'—')}</dd><dt>Email accounts</dt><dd>${esc(data.mailboxes??'—')}</dd><dt>Inodes</dt><dd>${esc(data.inodes??'—')}</dd><dt>Processes</dt><dd>${esc(data.processes??'—')}</dd><dt>Home directory</dt><dd>${esc(data.home||'—')}</dd><dt>Last login IP</dt><dd>${esc(me.last_ip||'—')}</dd></dl><div class="stat-separator"></div><h2>Statistics</h2><dl><dt>Disk usage</dt><dd>${data.disk_bytes!==undefined?(data.disk_bytes/1048576).toFixed(2)+' MiB':'Unavailable'}</dd><dt>Domains</dt><dd>${esc(data.domains??'Unavailable')}</dd><dt>CPU / RAM / bandwidth</dt><dd>Not metered in this release</dd></dl><p class="note">${esc(data.error||data.quota_note||'Usage is loaded from the server. No sample data.')}</p>`;}
+async function stats(){let data={};if(account?.state==='active'){try{data=await api(accountPath('stats'));}catch(e){data.error=e.message;}}accountStats=data;$('#statistics').innerHTML=`<h2>General information</h2><dl><dt>Current user</dt><dd>${esc(me.username)}</dd><dt>Account</dt><dd>${esc(account?.name||'None selected')}</dd><dt>Hosting package</dt><dd>${esc(account?.package||'—')}</dd><dt>Primary domain</dt><dd>${esc(data.primary_domain||'—')}</dd><dt>Databases</dt><dd>${esc(data.databases??'—')}</dd><dt>Email accounts</dt><dd>${esc(data.mailboxes??'—')}</dd><dt>Inodes</dt><dd>${esc(data.inodes??'—')}</dd><dt>Processes</dt><dd>${esc(data.processes??'—')}</dd><dt>Home directory</dt><dd>${esc(data.home||'—')}</dd><dt>Last login IP</dt><dd>${esc(me.last_ip||'—')}</dd></dl><div class="stat-separator"></div><h2>Statistics</h2><dl><dt>Disk usage</dt><dd>${data.disk_bytes!==undefined?(data.disk_bytes/1048576).toFixed(2)+' MiB':'Unavailable'}</dd><dt>Domains</dt><dd>${esc(data.domains??'Unavailable')}</dd><dt>CPU / RAM / bandwidth</dt><dd><a href="#resource-usage">Resource Usage</a> · <a href="#bandwidth">Bandwidth</a></dd></dl><p class="note">${esc(data.error||data.quota_note||'Usage is loaded from the server. No sample data.')}</p>`;}
 function dashboard(){
     const raw=$('#search').value.trim(),terms=raw.toLowerCase().split(/\s+/).filter(Boolean);
     const groupsForRole=visibleGroups(),total=groupsForRole.reduce((n,g)=>n+g.tools.length,0);
@@ -172,7 +172,11 @@ if(page==='availability'){
         ['Software', 'PHP versions, Node.js and Python apps, application control, PEAR, Perl, CMS installers, public Git staging, PHP settings and PHP jobs', 'Runtime tools depend on server-configured binaries'],
         ['Security', 'TOTP, API tokens, directory passwords and website IP rules', 'Directory passwords require HTTPS and a dedicated document root'],
         ['Backups', 'Manual and scheduled website ZIPs with restore', 'SQL exports are separate'],
-        ['Planned', 'The remaining dashboard tiles marked Planned, including FTP, Web Disk and greylisting', 'See the repository feature matrix and roadmap']
+        ['Metrics', 'Visitors, Errors, Bandwidth, Raw Access Logs, Visitor Statistics and Resource Usage', 'Log rotation and sampling need enable-hosting-tools.sh'],
+        ['Transfer and Git', 'FTP Accounts, Web Disk, SSH Access and Git Version Control', 'Each listener is enabled by the server administrator'],
+        ['Email extras', 'Address Importer, Mailing Lists, Greylisting, Challenge-Response Filter and Encryption', 'Restricted lists and greylisting need the mail policy service'],
+        ['Website security', 'ModSecurity, Leech Protection and Malware Scanner', 'ModSecurity is available on Ubuntu 24.04'],
+        ['Account', 'Change Language (French, Kiswahili) and Billing', 'Payments are recorded by hand']
     ].map(row=>row.map(esc))));
     return;
 }
@@ -202,6 +206,28 @@ if(['dns','zone-editor'].includes(page)){await dnsView(epoch,params.get('domain'
 if(page==='offsite-backups'){await offsiteBackupsView(epoch);return;}
 if(page==='backups'){await backupsView(epoch);return;}
 if(page==='metrics'){await metricsView(epoch);return;}
+if(['visitors','errors','visitor-statistics','raw-access'].includes(page)){await siteLogView(epoch,page);return;}
+if(page==='bandwidth'){await bandwidthView(epoch);return;}
+if(page==='resource-usage'){await resourceUsageView(epoch);return;}
+if(page==='backup-wizard'){await backupWizardView(epoch);return;}
+if(page==='remote-database'){await remoteDatabaseView(epoch);return;}
+if(page==='git-version-control'){await gitVersionControlView(epoch);return;}
+if(page==='ftp-accounts'){await ftpAccountsView(epoch);return;}
+if(page==='web-disk'){await webDiskView(epoch);return;}
+if(page==='dynamic-dns'){await dynamicDnsView(epoch);return;}
+if(page==='site-publisher'){await sitePublisherView(epoch);return;}
+if(page==='website-builder'){await websiteBuilderView(epoch);return;}
+if(page==='address-importer'){await addressImporterView(epoch);return;}
+if(page==='mailing-lists'){await mailingListsView(epoch);return;}
+if(page==='greylisting'){await greylistingView(epoch);return;}
+if(page==='challenge-response'){await challengeResponseView(epoch);return;}
+if(page==='encryption'){await encryptionView(epoch);return;}
+if(page==='ssh-access'){await sshAccessView(epoch);return;}
+if(page==='leech-protection'){await leechProtectionView(epoch);return;}
+if(page==='modsecurity'){await modSecurityView(epoch);return;}
+if(page==='malware-scanner'){await malwareScannerView(epoch);return;}
+if(page==='language'){await changeLanguageView(epoch);return;}
+if(page==='billing'){await billingView(epoch);return;}
 if(page==='mail'){await mailView(epoch);return;}
 if(page==='sftp'){await sftpView(epoch);return;}
 if(page==='site-security'){await siteSecurityView(epoch);return;}
@@ -220,5 +246,5 @@ if(page==='usage'){await stats();view('Disk usage','Actual account directory siz
 if(page==='files'){view('File Manager','File Manager opens in its own browser tab, so the panel stays open here.',account?`<section class="panel"><p>Hosting account <strong>${esc(account.name)}</strong></p><a class="button-link" data-file-manager href="#files">Open File Manager</a></section>`:'<section class="panel"><p>Create or select a hosting account first.</p></section>');syncFileManagerLinks();return;}
 view('Page unavailable','Choose an available tool from the dashboard.','<a href="#dashboard">Return to tools</a>');
 }catch(e){if(epoch===routeEpoch)view('Unable to load tool',e.message,'<a href="#dashboard">Return to tools</a>');}}
-async function boot(){try{me=await api('/me');csrf=me.csrf;userProfile=await api('/profile');$('#boot').hidden=true;$('#auth').hidden=true;$('#shell').hidden=false;$('#username').textContent=me.username;$('#role-label').textContent=me.role+' control panel';$('#nav').innerHTML=sidebar.filter(([,,,roles])=>allowed(roles)).map(([id,name,i])=>`<a href="#${id}" title="${esc(name)}"${id==='files'?' data-file-manager':''}>${icon(i)}<span class="nav-label">${esc(name)}</span></a>`).join('');setMenuState();await refreshAccounts();syncFileManagerLinks();await route();}catch(e){$('#boot').hidden=true;$('#auth').hidden=false;$('#shell').hidden=true;if(!e.message.includes('sign in'))notice(e.message);}}
+async function boot(){try{me=await api('/me');csrf=me.csrf;userProfile=await api('/profile');if(userProfile.language&&userProfile.language!==currentLanguage)applyLanguage(userProfile.language);$('#boot').hidden=true;$('#auth').hidden=true;$('#shell').hidden=false;$('#username').textContent=me.username;$('#role-label').textContent=me.role+' control panel';$('#nav').innerHTML=sidebar.filter(([,,,roles])=>allowed(roles)).map(([id,name,i])=>`<a href="#${id}" title="${esc(name)}"${id==='files'?' data-file-manager':''}>${icon(i)}<span class="nav-label">${esc(name)}</span></a>`).join('');setMenuState();await refreshAccounts();syncFileManagerLinks();await route();}catch(e){$('#boot').hidden=true;$('#auth').hidden=false;$('#shell').hidden=true;if(!e.message.includes('sign in'))notice(e.message);}}
 form('#login-form',async body=>{const data=await api(setup?'/setup':'/login',body);if(setup){notice(data.message);$('#setup-toggle').click();}else await boot();});$('#setup-toggle').onclick=()=>{setup=!setup;$('#token-label').hidden=!setup;$('#login-code').hidden=setup;$('#auth-title').textContent=setup?'Create initial administrator':'Sign in to your account';$('#login-form button').textContent=setup?'Create administrator':'Sign in';$('#setup-toggle').textContent=setup?'Back to sign in':'First installation? Set up administrator';};$('#logout').onclick=async()=>{try{await api('/logout',{});closeFileView();me=null;closeMobileNav(false);$('#search').value='';history.replaceState(null,'','#dashboard');document.title='almaPanel — Alma Tech Labs Inc.';$('#shell').hidden=true;$('#auth').hidden=false;$('#login-form').reset();}catch(e){notice(e.message);}};$('#search').oninput=()=>{if(location.hash!=='#dashboard')location.hash='dashboard';else dashboard();};$('#account-select').onchange=async e=>{account=accounts.find(a=>a.id===Number(e.target.value));currentPath='';syncFileManagerLinks();await stats();await route();};$('#theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('alma-theme',document.body.classList.contains('dark')?'dark':'light');};if(localStorage.getItem('alma-theme')==='dark')document.body.classList.add('dark');try{if(localStorage.getItem('alma-sidebar')==='collapsed')document.body.classList.add('collapsed');}catch(e){}$('#menu').onclick=toggleMenu;$('#nav-close').onclick=()=>closeMobileNav(true);$('#scrim').onclick=()=>closeMobileNav(true);mobileQuery.addEventListener('change',()=>{closeMobileNav(false);setMenuState();});document.addEventListener('keydown',e=>{if(!document.body.classList.contains('mobile-open'))return;if(e.key==='Escape'){e.preventDefault();closeMobileNav(true);return;}if(e.key==='Tab'){const items=[...$('#sidebar').querySelectorAll('a[href],button')].filter(x=>x.offsetParent);if(!items.length)return;const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}else if(!$('#sidebar').contains(document.activeElement)){e.preventDefault();first.focus();}}});$('#search').onkeydown=e=>{if(e.key==='Escape'&&e.target.value){e.preventDefault();e.target.value='';dashboard();}};$('#jobs-top').onclick=()=>location.hash='jobs';window.addEventListener('hashchange',()=>{if(me)route();});document.body.classList.toggle('standalone',STANDALONE.includes(location.hash.slice(1).split('?')[0]));boot();

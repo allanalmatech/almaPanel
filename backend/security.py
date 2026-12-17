@@ -44,6 +44,9 @@ def setup_tables(db):
             email TEXT NOT NULL DEFAULT ''
         );
     """)
+    # alpha.33 Change Language: additive column, ignored by older code.
+    if 'language' not in {row[1] for row in db.execute('PRAGMA table_info(user_profiles)')}:
+        db.execute("ALTER TABLE user_profiles ADD COLUMN language TEXT NOT NULL DEFAULT 'en'")
 
 
 def hash_secret(value):
@@ -183,16 +186,29 @@ def authenticate_token(db, value, path, method):
     return user
 
 
+LANGUAGES = ('en', 'fr', 'sw')
+
+
+def language(db, user, body, ip):
+    value = body.get('language')
+    if value not in LANGUAGES:
+        raise c.Problem('Choose English, Français or Kiswahili.')
+    db.execute("""INSERT INTO user_profiles(user_id,display_name,email,language) VALUES(?,'','',?)
+        ON CONFLICT(user_id) DO UPDATE SET language=excluded.language""", (user['id'], value))
+    c.audit(db, user['id'], 'profile.language', value, ip)
+    return {'message': 'Language saved.'}
+
+
 def profile(db, user, method, body, ip):
     if method == 'GET':
-        result = db.execute('SELECT display_name,email FROM user_profiles WHERE user_id=?', (user['id'],)).fetchone()
-        return dict(result) if result else {'display_name': '', 'email': ''}
+        result = db.execute('SELECT display_name,email,language FROM user_profiles WHERE user_id=?', (user['id'],)).fetchone()
+        return dict(result) if result else {'display_name': '', 'email': '', 'language': 'en'}
     display, email = body.get('display_name'), body.get('email')
     if (not isinstance(display, str) or len(display) > 80 or any(ord(char) < 32 for char in display)
             or not isinstance(email, str) or len(email) > 254
             or (email and not re.fullmatch(r'[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}', email))):
         raise c.Problem('Enter a display name and valid contact email.')
-    db.execute("""INSERT INTO user_profiles VALUES(?,?,?)
+    db.execute("""INSERT INTO user_profiles(user_id,display_name,email) VALUES(?,?,?)
         ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,email=excluded.email""",
         (user['id'], display.strip(), email))
     c.audit(db, user['id'], 'profile.updated', user['id'], ip)
