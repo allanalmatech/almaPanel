@@ -108,7 +108,7 @@ name), **Not bundled**, **Not applicable**.
 
 | Tool | Status | What it needs |
 |---|---|---|
-| Cron Jobs | Available | Account PHP scripts |
+| Cron Jobs | Available (alpha.34) | Any five-field schedule; commands or PHP scripts |
 | Track DNS | Available | — |
 | Indexes, Error Pages, MIME Types | Available (alpha.16) | — |
 | Apache Handlers | Not applicable | almaPanel serves websites with Nginx; PHP runs through PHP-FPM. MIME Types covers content types. |
@@ -137,6 +137,7 @@ explains when it is not set up yet.
 | `installer/enable-ssh.sh` | SSH Access |
 | `installer/enable-modsecurity.sh` | ModSecurity (Ubuntu 24.04) |
 | `installer/enable-malware-scanner.sh` | Malware Scanner |
+| `installer/enable-quotas.sh` | Disk and inode quotas (alpha.34; XFS root asks for one reboot) |
 
 ## Status
 

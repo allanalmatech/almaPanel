@@ -1452,12 +1452,15 @@ async function hostingAccountsView(epoch) {
     if (epoch !== routeEpoch) return;
     const canManage = me.role === 'admin' || me.role === 'reseller';
     view('Hosting accounts', 'Provision isolated Linux users and PHP-FPM pools.',
-        `<section class="panel">${table(['Account', 'Package', 'State', 'Action'], accounts.map(item => {
+        `<section class="panel">${table(['Account', 'Package', 'State', 'Action'], accounts.filter(item => item.state !== 'purged').map(item => {
             const stateAction = item.state === 'active' ? 'Suspend' : 'Unsuspend';
             let action = '<a href="#jobs">Review jobs</a>';
             if (canManage && item.can_retry) action = `<button data-retry-account="${item.id}">Retry setup</button>`;
             else if (canManage && ['active', 'suspended'].includes(item.state)) {
-                action = `<button data-state="${item.id}">${stateAction}</button>`;
+                action = `<button data-state="${item.id}">${stateAction}</button>` +
+                    (item.state === 'suspended' ? ` <button class="subtle" data-terminate="${item.id}">Terminate</button>` : '');
+            } else if (canManage && item.state === 'terminated') {
+                action = `<button class="subtle" data-purge="${item.id}">Delete archive</button>`;
             }
             return [esc(item.name), esc(item.package), esc(item.state), action];
         }))}</section><section class="panel"><h2>Create hosting account</h2>
@@ -1477,6 +1480,23 @@ async function hostingAccountsView(epoch) {
         if (!await confirmed(`Retry setup for ${item.name}?`)) return;
         await api(`/accounts/${item.id}/retry-create`, {});
         location.hash = 'jobs';
+    });
+    actionHandler(scope, '[data-terminate]', async button => {
+        const item = accounts.find(entry => entry.id === Number(button.dataset.terminate));
+        const confirm = prompt(`Terminate ${item.name}? Websites, mail, databases, DNS zones, apps and the Linux user are removed from the server. ` +
+            'Files, mail and database dumps are kept in an archive until you delete it. Type the account name to continue.');
+        if (confirm === null) return;
+        if (confirm !== item.name) throw Error('The account name did not match. Nothing was changed.');
+        await api(`/accounts/${item.id}/terminate`, {confirm});
+        location.hash = 'jobs';
+    });
+    actionHandler(scope, '[data-purge]', async button => {
+        const item = accounts.find(entry => entry.id === Number(button.dataset.purge));
+        const confirm = prompt(`Delete the archive of ${item.name} permanently? This cannot be undone. Type the account name to continue.`);
+        if (confirm === null) return;
+        if (confirm !== item.name) throw Error('The account name did not match. Nothing was changed.');
+        notice((await api(`/accounts/${item.id}/purge`, {confirm})).message);
+        if (epoch === routeEpoch) await route();
     });
     actionHandler(scope, '[data-state]', async button => {
         const item = accounts.find(entry => entry.id === Number(button.dataset.state));

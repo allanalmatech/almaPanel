@@ -134,13 +134,7 @@ def api(env, body, db, headers):
         if method == 'GET':
             return rows(db.execute('SELECT * FROM packages WHERE owner_id=? OR owner_id IS NULL' if user['role']!='admin' else 'SELECT * FROM packages', (user['id'],) if user['role']!='admin' else ()))
         privileged(user)
-        label = body.get('name','')
-        limit = body.get('max_domains')
-        if not isinstance(label,str) or not 1<=len(label)<=64 or type(limit)!=int or not 1<=limit<=100:
-            raise c.Problem('Provide a package name and domain limit between 1 and 100.')
-        db.execute('INSERT INTO packages(name,owner_id,max_domains) VALUES(?,?,?)',(label,None if user['role']=='admin' else user['id'],limit))
-        c.audit(db,user['id'],'package.created',label,ip)
-        return {'message':'Package created. Only domain-count limits are enforced in this release.'}
+        return hosting.save_package(db, user, body, ip)
     if path == '/api/resellers':
         admin(user)
         if method == 'GET':
@@ -161,11 +155,11 @@ def api(env, body, db, headers):
                            ORDER BY j.id DESC LIMIT 1
                        ), 0) AS can_retry
                 FROM accounts a JOIN packages p ON a.package_id=p.id
-                WHERE ?='admin' OR a.user_id=? OR (?='reseller' AND a.owner_id=?)
+                WHERE a.state <> 'purged' AND (?='admin' OR a.user_id=? OR (?='reseller' AND a.owner_id=?))
                 ''', (user['role'], user['id'], user['role'], user['id'])))
         privileged(user)
         db.execute('BEGIN IMMEDIATE')
-        if user['role']=='reseller' and db.execute('SELECT count(*) FROM accounts WHERE owner_id=?',(user['id'],)).fetchone()[0]>=user['max_accounts']:
+        if user['role']=='reseller' and db.execute("SELECT count(*) FROM accounts WHERE owner_id=? AND state NOT IN ('terminated','purged')",(user['id'],)).fetchone()[0]>=user['max_accounts']:
             raise c.Problem('Reseller account allocation exhausted.',409)
         package = db.execute('SELECT * FROM packages WHERE id=?',(body.get('package_id'),)).fetchone()
         if not package or (user['role']!='admin' and package['owner_id'] not in (None,user['id'])):
@@ -179,6 +173,15 @@ def api(env, body, db, headers):
         throttle(db, 'dns-lookup:' + str(user['id']), limit=20, window=60)
         return c.rpc('dns.lookup', domain=c.domain(fields.get('domain', [''])[0]),
                      kind=fields.get('type', ['A'])[0])
+    if path == '/api/branding':
+        from backend import branding
+        return branding.handle(db, user, method, body, ip)
+    if path.startswith('/api/branding/logo/') and method == 'GET':
+        from backend import branding
+        owner = path.rsplit('/', 1)[1]
+        if not owner.isdecimal():
+            raise c.Problem('Logo not found.', 404)
+        return branding.logo(db, user, int(owner), headers)
     if path == '/api/billing':
         return billing.handle(db, user, method, body, ip)
     if path == '/api/notifications':
@@ -235,6 +238,18 @@ def api(env, body, db, headers):
                 raise c.Problem('Wait for existing jobs.', 409)
             db.execute("UPDATE accounts SET state='provisioning' WHERE id=?", (aid,))
             return c.enqueue(db, user, aid, 'account.create', {'name': account['name'], 'retry': True}, ip)
+        if action == 'terminate' and method == 'POST':
+            privileged(user)
+            if account['state'] != 'suspended':
+                raise c.Problem('Suspend the account before terminating it.', 409)
+            if body.get('confirm') != account['name']:
+                raise c.Problem('Type the account name to confirm termination.')
+            if db.execute("SELECT 1 FROM jobs WHERE account_id=? AND state IN ('queued','running')", (account['id'],)).fetchone():
+                raise c.Problem('Wait for existing jobs.', 409)
+            return c.enqueue(db, user, account['id'], 'account.terminate', {'name': account['name'], 'confirm': account['name']}, ip)
+        if action == 'purge' and method == 'POST':
+            privileged(user)
+            return hosting.purge_account(db, user, account, body, ip)
         if action=='state' and method=='POST':
             privileged(user)
             if account['state'] not in ('active','suspended'):
@@ -293,6 +308,11 @@ def api(env, body, db, headers):
             return hosting.metrics(db, account, env)
         if action == 'dns':
             return hosting.dns(db, user, account, method, env, body, ip)
+        if action == 'cron-jobs':
+            from backend import cron
+            return cron.jobs(db, user, account, method, body, ip)
+        if action == 'processes':
+            return hosting.processes(db, user, account, method, body, ip)
         if action == 'dynamic-dns':
             return hosting.dynamic_dns(db, user, account, method, body, ip)
         if action == 'leech':
@@ -343,7 +363,7 @@ def application(env, start_response):
                     raise c.Problem('JSON content type required.',415)
             with c.connect() as db:
                 result=api(env,body,db,headers)
-            output=json.dumps(result).encode()
+            output=result if isinstance(result,bytes) else json.dumps(result).encode()
     except c.Problem as e:
         status=e.status;output=json.dumps({'error':str(e)}).encode()
     except sqlite3.IntegrityError:

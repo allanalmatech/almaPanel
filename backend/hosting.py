@@ -2,6 +2,7 @@
 """Session-authorized routes for tenant hosting tools."""
 import re
 import secrets
+import sqlite3
 import time
 from urllib.parse import parse_qs
 
@@ -391,6 +392,109 @@ def packages(db, user, account, method, body, ip, kind):
     result = c.rpc(f'{kind}.{action}', name=account['name'], package=package)
     c.audit(db, user['id'], f'{kind}.{action}', package, ip)
     return result
+
+
+def processes(db, user, account, method, body, ip):
+    if method == 'GET':
+        return c.rpc('process.list', name=account['name'])
+    allowed(body, {'signal'})
+    result = c.rpc('process.signal', name=account['name'], pids=body.get('pids'), signal=body.get('signal'))
+    c.audit(db, user['id'], 'process.' + str(body.get('signal')), account['id'], ip)
+    return result
+
+
+def package_columns(db):
+    # alpha.34: disk and inode limits per package, 0 meaning unlimited.
+    existing = {row[1] for row in db.execute('PRAGMA table_info(packages)')}
+    for column in ('disk_mib', 'inode_limit'):
+        if column not in existing:
+            db.execute(f'ALTER TABLE packages ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0')
+
+
+def apply_quota(db, account_id, only_limited=False):
+    row = db.execute('''SELECT a.name, a.state, p.disk_mib, p.inode_limit FROM accounts a JOIN packages p ON p.id=a.package_id
+                        WHERE a.id=?''', (account_id,)).fetchone()
+    if only_limited and row and not (row['disk_mib'] or row['inode_limit']):
+        return None
+    if row and row['state'] in ('active', 'suspended'):
+        return c.rpc('quota.apply', name=row['name'], disk_mib=row['disk_mib'], inodes=row['inode_limit'])
+    return None
+
+
+def save_package(db, user, body, ip):
+    label = body.get('name', '')
+    limit = body.get('max_domains')
+    disk = body.get('disk_mib', 0)
+    inodes = body.get('inode_limit', 0)
+    if not isinstance(label, str) or not 1 <= len(label) <= 64 or type(limit) is not int or not 1 <= limit <= 100:
+        raise c.Problem('Provide a package name and domain limit between 1 and 100.')
+    if type(disk) is not int or not 0 <= disk <= 16 * 1024 * 1024 or type(inodes) is not int or not 0 <= inodes <= 100_000_000:
+        raise c.Problem('Disk (MiB) and inode limits must be whole numbers; 0 means unlimited.')
+    package_id = body.get('id')
+    if package_id is None:
+        db.execute('INSERT INTO packages(name,owner_id,max_domains,disk_mib,inode_limit) VALUES(?,?,?,?,?)',
+                   (label, None if user['role'] == 'admin' else user['id'], limit, disk, inodes))
+        c.audit(db, user['id'], 'package.created', label, ip)
+        return {'message': 'Package created.'}
+    row = db.execute('SELECT * FROM packages WHERE id=?', (package_id,)).fetchone()
+    if not row or (user['role'] != 'admin' and row['owner_id'] != user['id']):
+        raise c.Problem('Package not found.', 404)
+    db.execute('UPDATE packages SET name=?, max_domains=?, disk_mib=?, inode_limit=? WHERE id=?', (label, limit, disk, inodes, row['id']))
+    c.audit(db, user['id'], 'package.updated', row['id'], ip)
+    enforced, failed = 0, []
+    for account in db.execute("SELECT id, name FROM accounts WHERE package_id=? AND state IN ('active','suspended')", (row['id'],)).fetchall():
+        try:
+            result = apply_quota(db, account['id'])
+            enforced += bool(result and result['enforced'])
+        except c.Problem:
+            failed.append(account['name'])
+    message = 'Package saved.'
+    if failed:
+        message += f" Limits could not be applied to: {', '.join(failed)}."
+    elif not enforced and (disk or inodes):
+        message += ' Disk and inode limits are recorded but not enforced until the server administrator runs installer/enable-quotas.sh.'
+    return {'message': message}
+
+
+def archive_table(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS account_archives (
+        account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
+        archive TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        purged INTEGER
+    )""")
+
+
+def finish_termination(db, account_id, result):
+    """Called by the worker after the agent removed the account from the server."""
+    db.execute("UPDATE accounts SET state='terminated' WHERE id=?", (account_id,))
+    db.execute('UPDATE users SET enabled=0 WHERE id=(SELECT user_id FROM accounts WHERE id=?)', (account_id,))
+    db.execute('DELETE FROM sessions WHERE user_id=(SELECT user_id FROM accounts WHERE id=?)', (account_id,))
+    db.execute('DELETE FROM domain_proofs WHERE account_id=?', (account_id,))
+    db.execute('DELETE FROM domains WHERE account_id=?', (account_id,))
+    for table in ('php_schedules', 'ddns_hosts', 'backup_schedules'):
+        try:
+            db.execute(f'DELETE FROM {table} WHERE account_id=?', (account_id,))
+        except sqlite3.OperationalError:
+            pass
+    db.execute('INSERT OR REPLACE INTO account_archives VALUES(?,?,?,NULL)', (account_id, result['archive'], int(time.time())))
+
+
+def purge_account(db, user, account, body, ip):
+    if account['state'] != 'terminated':
+        raise c.Problem('Only terminated accounts have an archive to purge.', 409)
+    if body.get('confirm') != account['name']:
+        raise c.Problem('Type the account name to confirm.')
+    row = db.execute('SELECT archive FROM account_archives WHERE account_id=? AND purged IS NULL', (account['id'],)).fetchone()
+    if row:
+        c.rpc('account.purge', archive=row['archive'])
+    db.execute('UPDATE account_archives SET purged=? WHERE account_id=?', (int(time.time()), account['id']))
+    suffix = f"~{account['id']}"
+    # Rename rather than delete, so jobs and audit rows keep their references and the names can be reused.
+    db.execute("UPDATE accounts SET name=name||?, state='purged' WHERE id=?", (suffix, account['id']))
+    db.execute('UPDATE users SET username=username||?, enabled=0 WHERE id=?', (suffix, account['user_id']))
+    c.audit(db, user['id'], 'account.purge', account['id'], ip)
+    return {'message': 'Archive deleted. The account and login names can be used again.'}
 
 
 def ddns_table(db):

@@ -500,3 +500,4 @@ td,th{border-color:var(--line)}
  body.printing-invoice #invoice-print{position:absolute;inset:0;border:0}body.printing-invoice .no-print{display:none}}
 .compact>form{align-content:start}
 input[type=color]{height:38px;padding:3px;cursor:pointer}
+.brand-preview{width:48px;height:48px;object-fit:contain;vertical-align:middle;border:1px solid var(--line);border-radius:6px}

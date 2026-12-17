@@ -67,11 +67,15 @@ def initialize():
     with connect() as db:
         db.execute('PRAGMA journal_mode=WAL')
         db.executescript((ROOT / 'database/migrations/001_initial.sql').read_text())
-        from backend import billing, hosting, notifications, schedules, security
+        from backend import billing, branding, cron, hosting, notifications, schedules, security
         security.setup_tables(db)
         schedules.setup_tables(db)
         hosting.domain_table(db)
         hosting.ddns_table(db)
+        hosting.archive_table(db)
+        hosting.package_columns(db)
+        cron.setup_tables(db)
+        branding.setup_tables(db)
         billing.setup_tables(db)
         notifications.setup_tables(db)
         if not db.execute('SELECT 1 FROM users').fetchone():
