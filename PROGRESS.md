@@ -541,3 +541,10 @@ remote domains are absent from that map, so delivery follows public MX records.
   dashboard routes for all requested runtime tools.
 - Passed 177 Linux tests and installed Amazon Linux acceptance for generated
   Node.js/Python units, Unix-socket Nginx proxying, PEAR and Perl packages.
+
+## 2026-12-17 · 0.1.0-alpha.33 remaining dashboard tools
+All 25 tools that showed Planned are implemented (see CHANGELOG).
+
+## 2026-12-17 · 0.1.0-alpha.34 administrator essentials
+Account termination with archive, package disk and inode quotas, Process Manager,
+cron schedules with commands, and server/reseller branding.
