@@ -76,7 +76,7 @@ name), **Not bundled**, **Not applicable**.
 | Metrics | Available | Recent requests and processes |
 | Visitors, Errors, Raw Access Logs | Available (alpha.33) | `enable-hosting-tools.sh` refreshes sites and adds log rotation |
 | Bandwidth, Visitor Statistics | Available (alpha.33) | Up to 14 days of rotated logs |
-| Resource Usage | Available (alpha.33) | Five-minute sampler; monitoring only, quotas not enforced |
+| Resource Usage | Available (alpha.33) | Five-minute sampler; disk and inode quotas from `enable-quotas.sh` (alpha.34) |
 
 ## Security
 
